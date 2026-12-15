@@ -43,18 +43,39 @@ export const DISCOVERY_QUESTIONS = [
   {key:"contact-pref", prompt:"Best way and time to reach you?", type:"text", placeholder:"e.g. text, evenings after 6pm"},
 ];
 
-export const PROJECT_TYPES = [
-  {key:"kitchen", name:"Kitchen", sub:"Full remodel", countable:true, max:4},
-  {key:"bathroom", name:"Bathroom", sub:"Full remodel", countable:true, max:4},
-  {key:"closet", name:"Closet", sub:"Remodel", countable:true, max:3},
-  {key:"fireplace", name:"Fireplace", sub:"Remodel", countable:true, max:2},
-  {key:"flooring", name:"Bulk Flooring", sub:"Whole-home / multi-room", countable:false},
-  {key:"electrical", name:"Electrical", sub:"Whole-home upgrades", countable:false},
-  {key:"plumbing", name:"Plumbing", sub:"Whole-home upgrades", countable:false},
-  {key:"design", name:"Design Only", sub:"No build — design package", countable:false},
-  {key:"engineering", name:"Engineering Only", sub:"Plans & permitting", countable:false},
-  {key:"changeorder", name:"Change Order", sub:"Custom scope", countable:false},
-  {key:"entcenter", name:"Entertainment Center", sub:"Built-in / wall unit", countable:true, max:3, group:"custom"},
-  {key:"drybar", name:"Dry Bar", sub:"Built-in bar / beverage station", countable:true, max:3, group:"custom"},
-  {key:"custom", name:"Custom Project", sub:"Anything else — name it & price it line by line", countable:true, max:4, group:"custom"},
+export { PROJECT_TYPES } from './scopes/registry.js';
+
+/** Phone sections hide tiles after this many until Show all. */
+export const PHONE_TILE_LIMIT = 4;
+
+/**
+ * Home picker. A key with no scope file is skipped.
+ * Future files should use these keys: bedroom, living, dining, laundry, office,
+ * hallways, entry, pantry, hvac, insulation, painting, trim, windows,
+ * exteriordoors, siding, roofing, gutters, exteriorpaint, decks, patios, porches,
+ * driveways, fencing, landscaping, pools, carports, garage, attic, basement,
+ * garageconversion, addition, wholedemo.
+ */
+export const LANDING_SECTIONS = [
+  { key: "kitchens", types: ["kitchen"] },
+  { key: "bathrooms", types: ["bathroom"] },
+  { key: "closets", types: ["closet"] },
+  { key: "systems", groups: [
+    { key: "interior", types: ["electrical", "plumbing", "hvac", "drywall", "insulation", "flooring", "painting", "trim"] },
+    { key: "exterior", types: ["roofing", "siding", "windows", "exteriordoors", "gutters", "exteriorpaint"] },
+  ]},
+  { key: "features", groups: [
+    { key: "indoor", types: ["fireplace", "entcenter", "drybar"] },
+    { key: "outdoor", types: ["decks", "patios", "porches", "pools", "fencing", "landscaping", "driveways", "carports"] },
+  ]},
+  { key: "other", groups: [
+    { key: "rooms", types: ["bedroom", "living", "dining", "laundry", "office", "hallways", "entry", "pantry", "garage", "attic", "basement", "garageconversion", "addition", "wholedemo"] },
+    { key: "admin", types: ["design", "engineering", "custom", "changeorder"] },
+  ]},
 ];
+
+/** Flatten a section into labeled rows. A section without groups is one unlabeled row. */
+export function sectionRows(section) {
+  if (section.groups) return section.groups;
+  return [{ key: "", types: section.types || [] }];
+}

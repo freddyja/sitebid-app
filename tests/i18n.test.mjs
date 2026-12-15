@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ui as enUi, phrases as enPhrases } from '../src/i18n/en.js';
 import { ui as esUi, phrases as esPhrases } from '../src/i18n/es.js';
+import { ui as ptUi, phrases as ptPhrases } from '../src/i18n/pt.js';
 import { getLang, setLang, withDocLang, t } from '../src/i18n/index.js';
 import { formatUsd } from '../src/pricing.js';
 
@@ -9,12 +10,21 @@ function money(html) {
   return [...html.matchAll(/\$[\d,]+\.\d{2}/g)].map((m) => m[0]);
 }
 
-test('English and Spanish use the same keys', () => {
+test('English, Spanish, and Portuguese use the same keys', () => {
   assert.deepEqual(Object.keys(enUi).sort(), Object.keys(esUi).sort());
   assert.deepEqual(Object.keys(enPhrases).sort(), Object.keys(esPhrases).sort());
+  assert.deepEqual(Object.keys(enUi).sort(), Object.keys(ptUi).sort());
+  assert.deepEqual(Object.keys(enPhrases).sort(), Object.keys(ptPhrases).sort());
   assert.equal(enUi.tagline, 'Quote it on site.');
   assert.equal(esUi.tagline, 'Cotícelo en la obra.');
+  assert.equal(ptUi.tagline, 'Orce na obra.');
   assert.equal(esUi['status.Sold'], 'Vendido');
+  assert.equal(ptUi['status.Sold'], 'Vendido');
+  assert.equal(ptPhrases.Drywall, 'Gesso acartonado');
+  assert.equal(ptPhrases['Which upgrades apply? Set quantities.'], 'Quais melhorias se aplicam? Informe as quantidades.');
+  assert.equal(ptPhrases['Full name'], 'Nome completo');
+  const same = Object.keys(enPhrases).filter((key) => ptPhrases[key] === enPhrases[key]);
+  assert.deepEqual(same, []);
 });
 
 test('document language does not change the app language', () => {
@@ -25,6 +35,9 @@ test('document language does not change the app language', () => {
   assert.equal(t('tagline'), 'Quote it on site.');
   const back = withDocLang('en', () => t('pdf.grand'));
   assert.equal(back, 'Grand Total');
+  assert.equal(getLang(), 'en');
+  const pt = withDocLang('pt', () => t('tagline'));
+  assert.equal(pt, 'Orce na obra.');
   assert.equal(getLang(), 'en');
 });
 

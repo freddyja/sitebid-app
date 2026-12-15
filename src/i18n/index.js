@@ -1,5 +1,15 @@
 import { ui as enUi, phrases as enPhrases } from './en.js';
 import { ui as esUi, phrases as esPhrases } from './es.js';
+import { ui as ptUi, phrases as ptPhrases } from './pt.js';
+import { es as esScope, pt as ptScope } from './scope-phrases.js';
+
+const UI = { en: enUi, es: esUi, pt: ptUi };
+const PHRASES = {
+  en: enPhrases,
+  es: Object.assign({}, esScope, esPhrases),
+  pt: Object.assign({}, ptScope, ptPhrases),
+};
+const LANGS = ['en', 'es', 'pt'];
 
 const LANG_KEY = 'sitebid-lang';
 const DOC_PREFIX = 'sitebid-doc-lang-';
@@ -16,18 +26,18 @@ export function initLang() {
   const ls = storage();
   try {
     const v = ls && ls.getItem(LANG_KEY);
-    if (v === 'es' || v === 'en') appLang = v;
+    if (LANGS.includes(v)) appLang = v;
   } catch (e) { /* ignore */ }
-  if (typeof document !== 'undefined') document.documentElement.lang = appLang === 'es' ? 'es' : 'en';
+  if (typeof document !== 'undefined') document.documentElement.lang = appLang === 'pt' ? 'pt-BR' : appLang === 'es' ? 'es' : 'en';
 }
 
 export function getLang() { return appLang; }
 
 export function setLang(next) {
-  appLang = next === 'es' ? 'es' : 'en';
+  appLang = LANGS.includes(next) ? next : 'en';
   const ls = storage();
   try { if (ls) ls.setItem(LANG_KEY, appLang); } catch (e) { /* ignore */ }
-  if (typeof document !== 'undefined') document.documentElement.lang = appLang === 'es' ? 'es' : 'en';
+  if (typeof document !== 'undefined') document.documentElement.lang = appLang === 'pt' ? 'pt-BR' : appLang === 'es' ? 'es' : 'en';
   applyDom();
   if (onChange) onChange();
 }
@@ -37,20 +47,21 @@ export function onLangChange(fn) { onChange = fn; }
 function active() { return docLang || appLang; }
 
 export function t(key) {
-  const table = active() === 'es' ? esUi : enUi;
+  const table = UI[active()] || enUi;
   return table[key] ?? enUi[key] ?? key;
 }
 
 export function phrase(value) {
   if (value == null) return value;
   const text = String(value);
-  if (active() !== 'es') return text;
-  return esPhrases[text] || text;
+  const lang = active();
+  if (lang === 'en') return text;
+  return (PHRASES[lang] && PHRASES[lang][text]) || text;
 }
 
 export function withDocLang(lang, fn) {
   const prev = docLang;
-  docLang = lang === 'es' ? 'es' : 'en';
+  docLang = LANGS.includes(lang) ? lang : 'en';
   try { return fn(); }
   finally { docLang = prev; }
 }
@@ -59,20 +70,20 @@ export function docLangFor(type) {
   const ls = storage();
   try {
     const v = ls && ls.getItem(DOC_PREFIX + type);
-    if (v === 'es' || v === 'en') return v;
+    if (LANGS.includes(v)) return v;
   } catch (e) { /* ignore */ }
   return 'en';
 }
 
 export function setDocLang(type, lang) {
-  const v = lang === 'es' ? 'es' : 'en';
+  const v = LANGS.includes(lang) ? lang : 'en';
   const ls = storage();
   try { if (ls) ls.setItem(DOC_PREFIX + type, v); } catch (e) { /* ignore */ }
 }
 
 export function docLangSelect(type) {
   const v = docLangFor(type);
-  return `<label class="doc-lang">${t('docLang')}<select data-doclang="${type}" aria-label="${t('docLang')}"><option value="en"${v === 'en' ? ' selected' : ''}>English</option><option value="es"${v === 'es' ? ' selected' : ''}>Español</option></select></label>`;
+  return `<label class="doc-lang">${t('docLang')}<select data-doclang="${type}" aria-label="${t('docLang')}">${docLangOptions(v)}</select></label>`;
 }
 
 export function bindDocLang(root) {
@@ -84,9 +95,17 @@ export function bindDocLang(root) {
   });
 }
 
+export function docLangOptions(selected) {
+  return [
+    ['en', 'English'],
+    ['es', 'Español'],
+    ['pt', 'Português'],
+  ].map(([value, label]) => `<option value="${value}"${selected === value ? ' selected' : ''}>${label}</option>`).join('');
+}
+
 export function selectedDocLang(root, type) {
   const sel = root && root.querySelector ? root.querySelector(`[data-doclang="${type}"]`) : null;
-  if (sel) return sel.value === 'es' ? 'es' : 'en';
+  if (sel && LANGS.includes(sel.value)) return sel.value;
   return docLangFor(type);
 }
 

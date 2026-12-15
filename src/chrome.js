@@ -41,7 +41,7 @@ export function fillCompanyChrome() {
     about.innerHTML = `
       <h2>${t('about')}</h2>
       <p class="about-tag">${t('tagline')}</p>
-      <p id="aboutBuild">v007</p>
+      <p id="aboutBuild">v008</p>
       <p><b>${COMPANY.brand}</b> · ${COMPANY.legalName}</p>
       <p>${COMPANY.address}</p>
       <p><a href="tel:+18135550142">${COMPANY.phone}</a><br>

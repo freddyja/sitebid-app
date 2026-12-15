@@ -13,6 +13,10 @@
 <link rel="manifest" href="./manifest.webmanifest">
 </head>
 <body>
+<div id="updateBanner" class="update-banner" hidden role="status">
+  <span data-i18n="update.banner">A newer SiteBid is ready.</span>
+  <button id="btnUpdateNow" type="button" data-i18n="update.now">Update now</button>
+</div>
 <div id="appRoot">
 <header class="brand">
   <div class="brand-row">
@@ -46,7 +50,28 @@
       <select id="appLang" data-i18n-aria="language" aria-label="Language">
         <option value="en">English</option>
         <option value="es">Español</option>
+        <option value="pt">Português</option>
       </select>
+    </div>
+    <div class="save-row settings-row">
+      <label for="taxRate" data-i18n="tax.rate">Sales tax %</label>
+      <input id="taxRate" inputmode="decimal" value="0" style="max-width:88px">
+      <label for="taxMode" data-i18n="tax.mode">Tax applies to</label>
+      <select id="taxMode">
+        <option value="materials" data-i18n="tax.materials">Materials only</option>
+        <option value="all" data-i18n="tax.all">All lines</option>
+        <option value="none" data-i18n="tax.none">No tax</option>
+      </select>
+    </div>
+    <div class="save-row">
+      <button id="btnBackup" type="button" data-i18n="backup.export">Back up all jobs</button>
+      <button id="btnRestore" type="button" data-i18n="backup.restore">Restore from backup</button>
+      <input id="restoreFile" type="file" accept="application/json" hidden>
+    </div>
+    <div class="save-row">
+      <button id="btnCheckUpdate" type="button" data-i18n="update.check">Check for updates</button>
+      <button id="btnJobPhoto" type="button" data-i18n="photo.job">Job photos</button>
+      <input id="photoInput" type="file" accept="image/*" capture="environment" hidden>
     </div>
     <div class="save-row">
       <button id="btnSave" class="primary" type="button" data-i18n="save">Save job</button>
@@ -78,7 +103,7 @@
     </div>
     <div id="discoverySummarySlot"></div>
     <section id="aboutBlock" class="about-block"></section>
-    <div class="app-version" id="appVersion">v007</div>
+    <div class="app-version" id="appVersion">v008</div>
   </details>
 </header>
 
@@ -109,6 +134,16 @@
       </div>
       <div class="sum-row"><span class="lbl" data-i18n="discountAmount">Discount amount</span><span id="sumDiscount">-$0</span></div>
       <div class="sum-row total"><span class="lbl" data-i18n="grand">Grand total</span><span id="sumGrand">$0</span></div>
+      <div class="sum-row" id="taxRow" hidden><span class="lbl" data-i18n="tax.line">Sales tax</span><span id="sumTax">$0</span></div>
+      <div class="sum-row total" id="dueRow" hidden><span class="lbl" data-i18n="tax.line">Sales tax</span><span id="sumDue">$0</span></div>
+      <p id="signedBadge" class="signed-badge" hidden data-i18n="sign.badge">Signed</p>
+      <div class="save-row">
+        <button id="btnSign" type="button" data-i18n="sign.open">Sign</button>
+        <button id="btnRevision" type="button" data-i18n="sign.revision">Create revision</button>
+        <button id="btnEmail" type="button" data-i18n="send.email">Email to client</button>
+        <button id="btnText" type="button" data-i18n="send.text">Text to client</button>
+      </div>
+      <label class="room-price-toggle"><input type="checkbox" id="includePhotos"> <span data-i18n="pdf.includePhotos">Include photos</span></label>
       <div class="draw-title draw-title-row"><span data-i18n="draws">Draw schedule</span> <button class="draw-edit" id="btnEditDraws" type="button" data-i18n="edit">Edit</button></div>
       <div id="drawRowsBox"></div>
       <div id="marginDashboard" style="display:none;">
@@ -122,17 +157,17 @@
           <div class="discount-controls"><button class="pm-step" id="profitDown" type="button" aria-label="Lower margin">−</button><input type="text" id="profitValue" inputmode="decimal" placeholder="40" value="40" aria-label="Profit margin percent"><span class="pct-sign">%</span><button class="pm-step" id="profitUp" type="button" aria-label="Raise margin">+</button></div></div>
         <div class="commission-note" id="profitNote"></div>
         <div class="sum-row total"><span class="lbl" data-i18n="netProfit">Net profit</span><span id="sumProfit">$0</span></div>
-        <label class="doc-lang"><span data-i18n="docLang">Document language</span><select data-doclang="internal-quote" aria-label="Document language"><option value="en">English</option><option value="es">Español</option></select></label>
+        <label class="doc-lang"><span data-i18n="docLang">Document language</span><select data-doclang="internal-quote" aria-label="Document language"><option value="en">English</option><option value="es">Español</option><option value="pt">Português</option></select></label>
         <button class="print-btn internal-print" id="btnPrintInternalQuote" type="button" data-i18n="pdfInternal">Internal quote breakdown (PDF)</button>
       </div>
       <label class="room-price-toggle"><input type="checkbox" id="showRoomPrices"> <span data-i18n="showRooms">Show each room price on the client proposal</span></label>
-      <label class="doc-lang"><span data-i18n="docLang">Document language</span><select data-doclang="proposal" aria-label="Document language"><option value="en">English</option><option value="es">Español</option></select></label>
+      <label class="doc-lang"><span data-i18n="docLang">Document language</span><select data-doclang="proposal" aria-label="Document language"><option value="en">English</option><option value="es">Español</option><option value="pt">Português</option></select></label>
       <button class="print-btn" id="btnPrint" type="button" data-i18n="pdfProposal">Generate proposal (PDF)</button>
-      <label class="doc-lang"><span data-i18n="docLang">Document language</span><select data-doclang="proposal-alt" aria-label="Document language"><option value="en">English</option><option value="es">Español</option></select></label>
+      <label class="doc-lang"><span data-i18n="docLang">Document language</span><select data-doclang="proposal-alt" aria-label="Document language"><option value="en">English</option><option value="es">Español</option><option value="pt">Português</option></select></label>
       <button class="print-btn alt-btn" id="btnPrintAlt" type="button" data-i18n="pdfProposalAlt">Proposal — alternate format (PDF)</button>
-      <label class="doc-lang"><span data-i18n="docLang">Document language</span><select data-doclang="scope" aria-label="Document language"><option value="en">English</option><option value="es">Español</option></select></label>
+      <label class="doc-lang"><span data-i18n="docLang">Document language</span><select data-doclang="scope" aria-label="Document language"><option value="en">English</option><option value="es">Español</option><option value="pt">Português</option></select></label>
       <button class="print-btn" id="btnPrintSOW" type="button" data-i18n="pdfScope">Scope of work (no prices)</button>
-      <label class="doc-lang"><span data-i18n="docLang">Document language</span><select data-doclang="qb" aria-label="Document language"><option value="en">English</option><option value="es">Español</option></select></label>
+      <label class="doc-lang"><span data-i18n="docLang">Document language</span><select data-doclang="qb" aria-label="Document language"><option value="en">English</option><option value="es">Español</option><option value="pt">Português</option></select></label>
       <button class="print-btn qb-est-btn" id="btnQbEstimate" type="button" data-i18n="pdfQb">QuickBooks estimate (copy and paste)</button>
     </div>
   </div>
@@ -153,6 +188,13 @@
       <li data-i18n="ios.step3">Tap Add.</li>
     </ol>
     <button id="iosGuideClose" type="button" data-i18n="ios.close">Close</button>
+  </div>
+</div>
+<div id="featureSheet" class="feature-sheet" hidden>
+  <div class="feature-dialog" role="dialog" aria-modal="true" aria-labelledby="featureTitle">
+    <h2 id="featureTitle"></h2>
+    <div id="featureBody"></div>
+    <button id="featureClose" type="button" data-i18n="close">Close</button>
   </div>
 </div>
 <div id="printRoot"></div>

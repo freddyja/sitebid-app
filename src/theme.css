@@ -265,6 +265,71 @@ html[data-contrast="high"] #toast { background: #000; color: #fff; border: 2px s
 @media (max-width: 520px) {
   .share-btn { flex: 1 1 8rem; }
 }
+.landing-section { margin-top: 18px; }
+.landing-section h2 {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+html[data-contrast="high"] .landing-section h2 { color: #000; }
+.landing-section .type-grid { margin-top: 0; }
+.type-grid.cols-1 { grid-template-columns: 1fr; }
+.type-card { display: flex; align-items: center; gap: 8px; padding: 0; }
+.type-pick {
+  flex: 1;
+  min-height: 56px;
+  padding: 12px 14px;
+  text-align: left;
+  background: transparent;
+  color: inherit;
+  border: 0;
+  font-weight: 750;
+  font-size: 16px;
+}
+.type-card.selected .type-pick,
+.type-card.selected .tname,
+.type-card.selected .type-new { color: #fff; }
+html[data-contrast="high"] .type-card.selected .type-pick,
+html[data-contrast="high"] .type-card.selected .tname,
+html[data-contrast="high"] .type-card.selected .type-new { color: #fff; }
+.type-new {
+  display: inline-block;
+  margin-left: 8px;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  border: 1.5px dashed currentColor;
+  border-radius: 999px;
+  padding: 2px 6px;
+  vertical-align: middle;
+}
+.type-card .counter { margin: 0 8px 0 0; }
+.landing-actions button:disabled { opacity: 0.45; }
+.show-all {
+  display: none;
+  margin-top: 8px;
+  min-height: 48px;
+  padding: 8px 16px;
+  background: #fff;
+  color: var(--primary);
+  border: 2px solid var(--primary);
+  border-radius: 999px;
+  font-weight: 750;
+}
+html[data-contrast="high"] .show-all { background: #fff; color: #000; border: 2px solid #000; }
+.landing-row h3 {
+  margin: 12px 0 6px;
+  font-size: 13px;
+  font-weight: 750;
+  color: var(--text);
+}
+html[data-contrast="high"] .landing-row h3 { color: #000; }
+@media (max-width: 640px) {
+  .landing-row.has-more:not(.is-open) .type-card:nth-child(n+5) { display: none; }
+  .landing-row.has-more .show-all { display: inline-flex; align-items: center; }
+}
 .contrast-btn, .header-contrast {
   background: #fff;
   color: var(--primary);
@@ -283,3 +348,63 @@ html[data-contrast="high"] .header-contrast {
 html[data-contrast="high"] .summary-bar { background: #fff; color: #000; border-top: 2px solid #000; }
 .pr-wordmark .wm-site, .wordmark-lockup .wm-site { color: var(--primary); }
 .pr-wordmark .wm-bid, .wordmark-lockup .wm-bid { color: var(--accent); }
+.update-banner {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.update-banner button, .feature-dialog button, .photo-line, .settings-row input, .settings-row select {
+  min-height: 48px;
+}
+.update-banner button { background: #fff; color: var(--primary); border: 2px solid #fff; border-radius: 999px; font-weight: 750; padding: 8px 14px; }
+.feature-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(17, 24, 39, 0.55);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.feature-sheet[hidden], .update-banner[hidden] { display: none; }
+.feature-dialog {
+  width: min(560px, 100%);
+  max-height: 90vh;
+  overflow: auto;
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 16px 16px 0 0;
+  padding: 16px;
+}
+.feature-dialog button, .signed-badge { min-height: 48px; }
+.feature-dialog button {
+  background: #fff;
+  color: var(--primary);
+  border: 2px solid var(--primary);
+  border-radius: 10px;
+  font-weight: 750;
+  padding: 8px 14px;
+  margin: 6px 6px 0 0;
+}
+html[data-contrast="high"] .feature-dialog button { color: #000; border-color: #000; }
+.signed-badge {
+  display: inline-flex;
+  align-items: center;
+  margin: 8px 0;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--success);
+  color: #fff;
+  font-weight: 750;
+}
+html[data-contrast="high"] .update-banner { background: #000; color: #fff; border-bottom: 3px solid #000; }
+html[data-contrast="high"] .feature-dialog { background: #fff; color: #000; border: 3px solid #000; }
+.settings-row { flex-wrap: wrap; gap: 8px; }
+.photo-line { margin-left: 6px; }

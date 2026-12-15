@@ -141,9 +141,20 @@ export function projectTotals(state, catalog) {
   const subtotal = labor + material;
   const discountAmount = computeDiscountAmount(state, subtotal);
   const grand = subtotal - discountAmount;
+  const tax = computeTax(state, { material, grand });
+  const amountDue = Math.round((grand + tax) * 100) / 100;
   const commission = labor * commissionRate(state);
   const profit = labor - subCost - commission - discountAmount;
-  return { labor, material, subCost, subtotal, discountAmount, grand, commission, profit, perRoom };
+  return { labor, material, subCost, subtotal, discountAmount, grand, tax, amountDue, commission, profit, perRoom };
+}
+
+/** Sales tax. Rate 0 or mode "none" adds nothing, so grand stays the pre-tax total. */
+export function computeTax(state, totals) {
+  const rate = Math.max(0, parseFloat(state && state.taxRate) || 0);
+  const mode = (state && state.taxMode) || 'materials';
+  if (!rate || mode === 'none') return 0;
+  const base = mode === 'all' ? totals.grand : totals.material;
+  return Math.round(Math.max(0, base) * (rate / 100) * 100) / 100;
 }
 
 export function formatUsd(n) {

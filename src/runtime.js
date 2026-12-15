@@ -1,5 +1,6 @@
 import { CATALOG } from './data/catalog.js';
-import { DISCOVERY_QUESTIONS, PROJECT_TYPES } from './data/questions.js';
+import { DISCOVERY_QUESTIONS, PROJECT_TYPES, LANDING_SECTIONS, PHONE_TILE_LIMIT, sectionRows } from './data/questions.js';
+import { loadedTypes } from './data/scopes/registry.js';
 import { WIZARDS } from './data/wizards.js';
 import { COMPANY, migrateBrand, contactSubHtml, wordmarkHtml } from './company.js';
 import * as P from './pricing.js';
@@ -7,6 +8,8 @@ import { storageSet, storageGet, storageDelete, safeGet as storageSafeGet, keepM
 import { fillCompanyChrome, applyContrast, storedContrast, injectPdfTheme } from './chrome.js';
 import { t, phrase, withDocLang, docLangSelect, bindDocLang, selectedDocLang, applyDom, initLang, setLang, onLangChange, getLang } from './i18n/index.js';
 import { buildShare, deliverShare } from './pwa-actions.js';
+import { pricesLocked } from './signature.js';
+import { dropBlanketFees } from './data/permit-overlap.js';
 import { formatUsd } from './pricing.js';
 
 /* =================================================================
@@ -152,7 +155,7 @@ function renderDiscovery(){
     const input = document.createElement('input');
     input.className = 'wiz-text-input';
     input.type = 'text';
-    input.placeholder = step.placeholder || '';
+    input.placeholder = showName(step.placeholder || '');
     input.value = state.discoveryAnswers[step.key] || '';
     input.addEventListener('input', (e)=>{ state.discoveryAnswers[step.key] = e.target.value; });
     main.appendChild(input);
@@ -160,7 +163,7 @@ function renderDiscovery(){
     const input = document.createElement('input');
     input.className = 'wiz-text-input';
     input.type = 'text';
-    input.placeholder = step.placeholder || '';
+    input.placeholder = showName(step.placeholder || '');
     input.value = state.client[step.field] || '';
     input.addEventListener('input', (e)=>{
       state.client[step.field] = e.target.value;
@@ -233,49 +236,78 @@ function renderLanding(){
   document.getElementById('summaryBar').style.display='none';
   const main = document.getElementById('mainArea');
   main.innerHTML = "";
+  const byKey = Object.fromEntries(PROJECT_TYPES.map(pt=> [pt.key, pt]));
 
   const head = document.createElement('div');
   head.className = 'landing-head';
-  head.innerHTML = `<h1>What are we quoting?</h1><p>Pick everything that applies. Kitchens, bathrooms, closets & fireplaces can be added more than once — set the count for multi-room jobs.</p>`;
+  head.innerHTML = `<h1>${t('landing.title')}</h1><p>${t('landing.intro')}</p>`;
   main.appendChild(head);
 
-  const addCards = (types, grid)=> types.forEach(pt=>{
-    const card = document.createElement('div');
-    card.className = 'type-card' + (state.landingSelection[pt.key] ? ' selected':'');
-    card.innerHTML = `<div class="tname">${showName(pt.name)}</div><div class="tsub">${showName(pt.sub)}</div>
-      <div class="counter ${pt.countable?'countable':''}">
-        <button class="dec">–</button><span>${state.landingSelection[pt.key]||1}</span><button class="inc">+</button>
-      </div>`;
-    card.addEventListener('click', (e)=>{
-      if(e.target.classList.contains('dec') || e.target.classList.contains('inc')) return;
-      if(state.landingSelection[pt.key]){ delete state.landingSelection[pt.key]; }
-      else{ state.landingSelection[pt.key] = pt.countable ? 1 : 1; }
-      renderLanding();
+  LANDING_SECTIONS.forEach(section=>{
+    const rows = sectionRows(section).map(row => ({ ...row, keys: loadedTypes(row.types) })).filter(row => row.keys.length);
+    if(!rows.length) return;
+    const block = document.createElement('section');
+    block.className = 'landing-section';
+    const headingId = 'landing-'+section.key;
+    block.innerHTML = `<h2 id="${headingId}">${t('landing.'+section.key)}</h2>`;
+    rows.forEach(row=>{
+      const keys = row.keys;
+      const wrap = document.createElement('div');
+      wrap.className = 'landing-row' + (keys.length > PHONE_TILE_LIMIT ? ' has-more' : '');
+      if(row.key){
+        const sub = document.createElement('h3');
+        sub.id = headingId+'-'+row.key;
+        sub.textContent = t('landing.'+section.key+'.'+row.key);
+        wrap.appendChild(sub);
+      }
+      const grid = document.createElement('div');
+      grid.className = 'type-grid' + (keys.length === 1 ? ' cols-1' : '');
+      keys.forEach(key=>{
+      const pt = byKey[key];
+      if(!pt) return;
+      const selected = !!state.landingSelection[pt.key];
+      const count = state.landingSelection[pt.key] || 1;
+      const name = showName(pt.name);
+      const card = document.createElement('div');
+      card.className = 'type-card' + (selected ? ' selected' : '');
+      const badge = pt.key === 'drywall' ? `<span class="type-new">${t('landing.new')}</span>` : '';
+      card.innerHTML = `<button type="button" class="type-pick" aria-pressed="${selected ? 'true' : 'false'}"><span class="tname">${name}</span>${badge}</button>`
+        + (pt.countable ? `<div class="counter countable"><button type="button" class="dec" aria-label="${t('landing.fewer')} ${name}">–</button><span>${count}</span><button type="button" class="inc" aria-label="${t('landing.more')} ${name}">+</button></div>` : '');
+      card.querySelector('.type-pick').onclick = ()=>{
+        if(state.landingSelection[pt.key]) delete state.landingSelection[pt.key];
+        else state.landingSelection[pt.key] = 1;
+        renderLanding();
+      };
+      const dec = card.querySelector('.dec'), inc = card.querySelector('.inc');
+      if(dec) dec.onclick = ()=>{ if(!state.landingSelection[pt.key]) return; state.landingSelection[pt.key]=Math.max(1, state.landingSelection[pt.key]-1); renderLanding(); };
+      if(inc) inc.onclick = ()=>{ if(!state.landingSelection[pt.key]) return; const cap = pt.max || 99; state.landingSelection[pt.key]=Math.min(cap, state.landingSelection[pt.key]+1); renderLanding(); };
+        grid.appendChild(card);
+      });
+      wrap.appendChild(grid);
+      if(keys.length > PHONE_TILE_LIMIT){
+        const more = document.createElement('button');
+        more.type = 'button';
+        more.className = 'show-all';
+        more.textContent = t('landing.showAll');
+        more.setAttribute('aria-expanded', 'false');
+        wrap.appendChild(more);
+        more.onclick = ()=>{
+          const open = wrap.classList.toggle('is-open');
+          more.textContent = open ? t('landing.showLess') : t('landing.showAll');
+          more.setAttribute('aria-expanded', open ? 'true' : 'false');
+        };
+      }
+      block.appendChild(wrap);
     });
-    const dec = card.querySelector('.dec'), inc = card.querySelector('.inc');
-    if(dec) dec.onclick = (e)=>{ e.stopPropagation(); if(!state.landingSelection[pt.key]) return; state.landingSelection[pt.key]=Math.max(1,state.landingSelection[pt.key]-1); renderLanding(); };
-    if(inc) inc.onclick = (e)=>{ e.stopPropagation(); if(!state.landingSelection[pt.key]) return; state.landingSelection[pt.key]=state.landingSelection[pt.key]+1; renderLanding(); };
-    grid.appendChild(card);
+    main.appendChild(block);
   });
-  const grid = document.createElement('div');
-  grid.className = 'type-grid';
-  addCards(PROJECT_TYPES.filter(pt=> pt.group!=='custom'), grid);
-  main.appendChild(grid);
-  const customHead = document.createElement('div');
-  customHead.className = 'landing-subhead';
-  customHead.innerHTML = `<h2>Custom builds</h2><p>Not on the price list? Price these line by line with your own costs.</p>`;
-  main.appendChild(customHead);
-  const customGrid = document.createElement('div');
-  customGrid.className = 'type-grid';
-  addCards(PROJECT_TYPES.filter(pt=> pt.group==='custom'), customGrid);
-  main.appendChild(customGrid);
 
   const actions = document.createElement('div');
   actions.className = 'landing-actions';
   const hasSelection = Object.keys(state.landingSelection).length>0;
   actions.innerHTML = `
-    <button class="btn-primary" id="btnStartWizard" ${hasSelection?'':'disabled style="opacity:.4;"'}>Start guided questions →</button>
-    <button class="btn-secondary" id="btnSkipToList" ${hasSelection?'':'disabled style="opacity:.4;"'}>Skip questions — go straight to full list</button>
+    <button class="btn-primary" id="btnStartWizard" ${hasSelection?'':'disabled'}>${t('landing.start')}</button>
+    <button class="btn-secondary" id="btnSkipToList" ${hasSelection?'':'disabled'}>${t('landing.skip')}</button>
   `;
   main.appendChild(actions);
   if(hasSelection){
@@ -357,7 +389,7 @@ function renderWizard(){
   const wrap = document.createElement('div');
   wrap.innerHTML = `
     <div class="wiz-progress">${t('questionOf')} ${stepIdx+1} ${t('of')} ${steps.length}</div>
-    <div class="wiz-room">${inst.label} ${overallRoomTotal>1?`— room ${overallRoomNum} of ${overallRoomTotal}`:''}</div>
+    <div class="wiz-room">${showRoom(inst.label)} ${overallRoomTotal>1?`— ${t('wiz.roomOf').replaceAll('{n}', overallRoomNum).replaceAll('{m}', overallRoomTotal)}`:''}</div>
     <div class="wiz-prompt">${showName(step.prompt)}</div>
   `;
   main.appendChild(wrap);
@@ -417,7 +449,7 @@ function renderWizard(){
 
   const skipRow = document.createElement('div');
   skipRow.className = 'wiz-skip';
-  skipRow.innerHTML = `<button id="wizSkipRoom">Skip remaining questions for ${inst.label} →</button>`;
+  skipRow.innerHTML = `<button id="wizSkipRoom">${t('wiz.skipRoom').replaceAll('{name}', showRoom(inst.label))} →</button>`;
   main.appendChild(skipRow);
   document.getElementById('wizSkipRoom').onclick = ()=> finishInstanceWizard();
 }
@@ -476,6 +508,7 @@ function applyAnswersToInstance(inst, answers){
   });
   inst.wizardApplied = delta;
   inst.wizardAnswers = Object.assign({}, answers);
+  dropBlanketFees(state);
 }
 
 function finishInstanceWizard(){
@@ -593,7 +626,17 @@ function priceAdjustNote(){
   return parts.join(' + ');
 }
 function commissionRate(){ return P.commissionRate(state); }
-function projectTotals(){ return P.projectTotals(state, CATALOG); }
+function projectTotals(){
+  dropBlanketFees(state);
+  if(state.taxRate == null || !state.taxMode){
+    try {
+      const saved = JSON.parse(localStorage.getItem('sitebid-settings') || '{}');
+      if(state.taxRate == null && saved.taxRate != null) state.taxRate = saved.taxRate;
+      if(!state.taxMode && saved.taxMode) state.taxMode = saved.taxMode;
+    } catch(e) {}
+  }
+  return P.projectTotals(state, CATALOG);
+}
 
 
 function renderNav(){
@@ -626,13 +669,13 @@ function renderReviewMain(){
   head.className='room-head';
   const hasWizard = WIZARDS[inst.baseType] && WIZARDS[inst.baseType].length>0;
   head.innerHTML = `<div>
-      <h1>${inst.label}</h1>
-      <p>${room.sub||""}</p>
-      <div class="room-total-chip"><span class="lbl">Room total</span><span class="val">${fmt(roomTotalFor(inst).grand)}</span></div>
+      <h1>${showRoom(inst.label)}</h1>
+      <p>${showName(room.sub||"")}</p>
+      <div class="room-total-chip"><span class="lbl">${t('roomTotal')}</span><span class="val">${fmt(roomTotalFor(inst).grand)}</span></div>
     </div>
     <div style="display:flex;flex-direction:column;gap:6px;">
-      <button class="redo-btn" id="renameBtn">Rename</button>
-      ${hasWizard ? '<button class="redo-btn" id="redoBtn">Redo questions</button>' : ''}
+      <button class="redo-btn" id="renameBtn">${t('rename')}</button>
+      ${hasWizard ? `<button class="redo-btn" id="redoBtn">${t('redoQuestions')}</button>` : ''}
     </div>`;
   main.appendChild(head);
   document.getElementById('renameBtn').onclick = ()=>{
@@ -660,7 +703,10 @@ function renderReviewMain(){
     main.appendChild(km);
   }
   if(room.priceNote && (!room.priceNoteInternal || internal)){
-    const note=document.createElement('div'); note.className='price-note'; note.innerHTML=room.priceNote;
+    const note=document.createElement('div'); note.className='price-note';
+    const text = room.priceNoteInternal ? room.priceNote : showName(room.priceNote);
+    if (room.priceNoteInternal || text.includes('<')) note.innerHTML = text;
+    else note.textContent = text;
     main.appendChild(note);
   }
 
@@ -703,17 +749,21 @@ function renderItemRow(inst, it, internal){
   row.appendChild(nameCol);
   if(internal){
     const priceInput=document.createElement('input'); priceInput.className='price-input'; priceInput.value=price; priceInput.inputMode='decimal';
-    priceInput.addEventListener('change',(e)=>{ const typed = parseFloat(e.target.value.replace(/[^0-9.]/g,''))||0; inst.priceOverride[k] = it.material ? typed : Math.round(typed/grossFactor()*100)/100; renderAll(); });
+    priceInput.addEventListener('change',(e)=>{ if(pricesLocked(state)){ showToast(t('sign.locked')); return; } const typed = parseFloat(e.target.value.replace(/[^0-9.]/g,''))||0; inst.priceOverride[k] = it.material ? typed : Math.round(typed/grossFactor()*100)/100; renderAll(); });
     row.appendChild(priceInput);
   }
   const qtyWrap=document.createElement('div'); qtyWrap.className='qty-wrap';
   const minus=document.createElement('button'); minus.textContent='–';
   const qtyInput=document.createElement('input'); qtyInput.value=qty; qtyInput.inputMode='decimal';
   const plus=document.createElement('button'); plus.textContent='+';
-  minus.onclick=()=>{ inst.qty[k]=Math.max(0,(inst.qty[k]||0)-1); renderAll(); };
-  plus.onclick=()=>{ inst.qty[k]=(inst.qty[k]||0)+1; renderAll(); };
-  qtyInput.addEventListener('change',(e)=>{ inst.qty[k]=parseFloat(e.target.value.replace(/[^0-9.]/g,''))||0; renderAll(); });
+  const blockEdit = ()=>{ if(pricesLocked(state)){ showToast(t('sign.locked')); return true; } return false; };
+  minus.onclick=()=>{ if(blockEdit()) return; inst.qty[k]=Math.max(0,(inst.qty[k]||0)-1); renderAll(); };
+  plus.onclick=()=>{ if(blockEdit()) return; inst.qty[k]=(inst.qty[k]||0)+1; renderAll(); };
+  qtyInput.addEventListener('change',(e)=>{ if(blockEdit()) return; inst.qty[k]=parseFloat(e.target.value.replace(/[^0-9.]/g,''))||0; renderAll(); });
   qtyWrap.appendChild(minus); qtyWrap.appendChild(qtyInput); qtyWrap.appendChild(plus);
+  const cam=document.createElement('button'); cam.type='button'; cam.className='photo-line'; cam.textContent=t('photo.line');
+  cam.onclick=()=>{ if(window.__sitebidAddPhoto) window.__sitebidAddPhoto(state.jobId || 'draft', k); };
+  qtyWrap.appendChild(cam);
   row.appendChild(qtyWrap);
   if(internal){
     const meta=document.createElement('div'); meta.className='internal-meta';
@@ -853,7 +903,7 @@ function renderCustomAdd(inst, groupName, collapsed){
   groupName = groupName || room.groups[0].name;
   const internal = state.mode==='internal';
   if(collapsed){
-    const btn = document.createElement('button'); btn.className = 'cx-open'; btn.textContent = '+ Add custom line to ' + groupName;
+    const btn = document.createElement('button'); btn.className = 'cx-open'; btn.textContent = t('addCustomTo') + ' ' + showName(groupName);
     btn.onclick = ()=>{ const form = renderCustomAdd(inst, groupName, false); btn.replaceWith(form); const n = form.querySelector('.cx-name'); if(n) n.focus(); };
     return btn;
   }
@@ -993,12 +1043,18 @@ function renderCustomAddOld(inst){
 function renderSummary(){
   document.getElementById('summaryBar').style.display='block';
   const totals = projectTotals();
-  document.getElementById('grandTotal').textContent = fmt(totals.grand);
+  document.getElementById('grandTotal').textContent = fmt(totals.tax > 0 ? totals.amountDue : totals.grand);
   document.getElementById('sumLabor').textContent = fmt(totals.labor);
   document.getElementById('sumMaterial').textContent = fmt(totals.material);
   document.getElementById('sumSubtotal').textContent = fmt(totals.subtotal);
   document.getElementById('sumDiscount').textContent = '-'+fmt(totals.discountAmount);
   document.getElementById('sumGrand').textContent = fmt(totals.grand);
+  const taxRow = document.getElementById('taxRow');
+  const dueRow = document.getElementById('dueRow');
+  if(taxRow){ taxRow.hidden = !(totals.tax > 0); document.getElementById('sumTax').textContent = fmt(totals.tax||0); }
+  if(dueRow){ dueRow.hidden = !(totals.tax > 0); dueRow.querySelector('.lbl').textContent = t('tax.due'); document.getElementById('sumDue').textContent = fmt(totals.amountDue||totals.grand); }
+  const badge = document.getElementById('signedBadge');
+  if(badge) badge.hidden = !pricesLocked(state);
   document.getElementById('drawRowsBox').innerHTML = drawRowsHtml('sum-row', totals.grand);
 
   document.getElementById('discountType').value = (state.discount&&state.discount.type)||'percent';
@@ -1704,7 +1760,7 @@ function openPrintScheduleSheet(){
     <label class="f-check"><input type="checkbox" id="pcList" checked> Add a page listing every task with its dates</label>
     <label class="f-check"><input type="checkbox" id="pcWho"> Show who's assigned to each task</label>
     ${brandPickerHtml()}
-    <label class="doc-lang">${t('docLang')} <select data-doclang="schedule"><option value="en">English</option><option value="es">Español</option></select></label>
+    <label class="doc-lang">${t('docLang')} <select data-doclang="schedule"><option value="en">English</option><option value="es">Español</option><option value="pt">Português</option></select></label>
     <div class="sheet-actions"><button class="sheet-save" id="pcGo">Create calendar</button></div>`, (wrap)=>{
     wireBrandPicker(wrap);
     bindDocLang(wrap);
@@ -2539,12 +2595,17 @@ function renderProjectChangeOrders(body){
       <div class="co-actions">
         ${co.status==='Pending' ? '<button class="co-approve">Mark approved</button>' : ''}
         <button class="co-print">Print for signature</button>
-        <label class="doc-lang">${t('docLang')} <select data-doclang="change-order"><option value="en">English</option><option value="es">Español</option></select></label>
+        <button type="button" class="co-email">${t('send.email')}</button>
+        <button type="button" class="co-text">${t('send.text')}</button>
+        <label class="doc-lang">${t('docLang')} <select data-doclang="change-order"><option value="en">English</option><option value="es">Español</option><option value="pt">Português</option></select></label>
         <button class="co-edit">Edit</button>
       </div>`;
     row.querySelector('.co-edit').onclick = ()=> openCOEditor(co.id);
     bindDocLang(row);
     row.querySelector('.co-print').onclick = ()=> openOrDownloadDocument(withDocLang(selectedDocLang(row, 'change-order'), () => buildChangeOrderDocHtml(co)), 'SiteBid-Change-Order-'+co.number);
+    const sendCo = (kind)=> { const html = withDocLang(selectedDocLang(row, 'change-order'), () => buildChangeOrderDocHtml(co)); if(window.__sitebidSendDoc) window.__sitebidSendDoc(html, 'SiteBid-Change-Order-'+co.number, kind); };
+    row.querySelector('.co-email').onclick = ()=> sendCo('email');
+    row.querySelector('.co-text').onclick = ()=> sendCo('sms');
     const ap = row.querySelector('.co-approve'); if(ap) ap.onclick = ()=>{ setCOStatus(co, 'Approved'); renderProjectScreen(); };
     list.appendChild(row);
   });
@@ -2662,31 +2723,31 @@ function renderProjectPayments(body){
   const firstOpen = targets.find(t=> t.left > 0.004);
   body.innerHTML = `
     <div class="budget-cards three">
-      <div class="bcard"><span class="lbl">Invoiced</span><span class="val">${fmt(invoiced)}</span></div>
-      <div class="bcard"><span class="lbl">Awaiting payment</span><span class="val">${fmt(invoiced-paid)}</span></div>
-      <div class="bcard"><span class="lbl">Not yet invoiced</span><span class="val">${fmt(Math.max(0, contract-invoiced))}</span></div>
+      <div class="bcard"><span class="lbl">${t('inv.invoiced')}</span><span class="val">${fmt(invoiced)}</span></div>
+      <div class="bcard"><span class="lbl">${t('inv.awaiting')}</span><span class="val">${fmt(invoiced-paid)}</span></div>
+      <div class="bcard"><span class="lbl">${t('inv.notYet')}</span><span class="val">${fmt(Math.max(0, contract-invoiced))}</span></div>
     </div>
     <div class="inv-form">
-      <h3 class="cb-title" style="margin-top:0">New client invoice</h3>
-      <label class="f"><span>Bill for</span><select id="payFor">
-        ${targets.map((t,i)=>`<option value="${i}" ${t===firstOpen?'selected':''}>${escapeHtml(t.label)} — ${t.left>0.004 ? fmt(t.left)+(t.billed>0?' left':'') : 'billed'}</option>`).join('')}
-        <option value="custom" ${firstOpen?'':'selected'}>Custom amount…</option>
+      <h3 class="cb-title" style="margin-top:0">${t('inv.new')}</h3>
+      <label class="f"><span>${t('inv.billFor')}</span><select id="payFor">
+        ${targets.map((bill,i)=>`<option value="${i}" ${bill===firstOpen?'selected':''}>${escapeHtml(bill.label)} — ${bill.left>0.004 ? fmt(bill.left)+(bill.billed>0?' '+t('inv.left'):'') : t('inv.billed')}</option>`).join('')}
+        <option value="custom" ${firstOpen?'':'selected'}>${t('inv.custom')}</option>
       </select></label>
       <div class="f2">
-        <label class="f"><span>Amount</span><input id="payAmount" inputmode="decimal" placeholder="$"></label>
-        <label class="f"><span>Invoice date</span><input id="payDate" type="date" value="${todayStr()}"></label>
+        <label class="f"><span>${t('inv.amount')}</span><input id="payAmount" inputmode="decimal" placeholder="$"></label>
+        <label class="f"><span>${t('inv.date')}</span><input id="payDate" type="date" value="${todayStr()}"></label>
       </div>
-      <label class="f" id="payDescWrap"><span>Description</span><input id="payDesc" placeholder="What this invoice is for"></label>
+      <label class="f" id="payDescWrap"><span>${t('inv.description')}</span><input id="payDesc" placeholder="${t('inv.descPh')}"></label>
       <div class="f2">
-        <label class="f"><span>Status</span><select id="payStatus"><option value="open">Sent (unpaid)</option><option value="paid">Paid</option></select></label>
-        <label class="f"><span>Method</span><input id="payMethod" placeholder="Check, Zelle, card…"></label>
+        <label class="f"><span>${t('inv.status')}</span><select id="payStatus"><option value="open">${t('inv.sent')}</option><option value="paid">${t('inv.paid')}</option></select></label>
+        <label class="f"><span>${t('inv.method')}</span><input id="payMethod" placeholder="${t('inv.methodPh')}"></label>
       </div>
-      <button class="project-add-btn" id="payAddBtn">+ Create invoice</button>
-      <button class="dw-add" id="payEditDraws">Edit draw schedule</button>
+      <button class="project-add-btn" id="payAddBtn">${t('inv.create')}</button>
+      <button class="dw-add" id="payEditDraws">${t('inv.editDraws')}</button>
     </div>
-    <h3 class="cb-title">Billing progress</h3>
+    <h3 class="cb-title">${t('inv.progress')}</h3>
     <div id="drawTrack"></div>
-    <h3 class="cb-title">Invoices</h3>
+    <h3 class="cb-title">${t('inv.list')}</h3>
     <div id="payList"></div>`;
   const sel = document.getElementById('payFor'), amt = document.getElementById('payAmount'), desc = document.getElementById('payDesc');
   const sync = ()=>{
@@ -2710,43 +2771,49 @@ function renderProjectPayments(body){
       status, paidDate: status==='paid' ? document.getElementById('payDate').value : '',
       method: document.getElementById('payMethod').value.trim(), notes:'',
     });
-    renderProjectScreen(); showToast(status==='paid' ? 'Payment recorded' : 'Invoice created');
+    renderProjectScreen(); showToast(status==='paid' ? t('inv.paymentRecorded') : t('inv.created'));
   };
 
   const track = document.getElementById('drawTrack');
-  targets.forEach(t=>{
-    const paidAmt = clientInvoices().filter(p=> p.kind===t.kind && p.refId===t.refId && invoicePaid(p)).reduce((s,p)=> s+(parseFloat(p.amount)||0), 0);
-    const st = t.left<=0.004 ? (paidAmt >= t.amount-0.004 ? 'Paid' : 'Invoiced') : (t.billed>0 ? 'Partly billed' : 'Not billed');
+  const billStatus = { Paid: t('inv.paid'), Invoiced: t('inv.invoiced'), 'Partly billed': t('inv.partly'), 'Not billed': t('inv.notBilled') };
+  targets.forEach(bill=>{
+    const paidAmt = clientInvoices().filter(p=> p.kind===bill.kind && p.refId===bill.refId && invoicePaid(p)).reduce((s,p)=> s+(parseFloat(p.amount)||0), 0);
+    const st = bill.left<=0.004 ? (paidAmt >= bill.amount-0.004 ? 'Paid' : 'Invoiced') : (bill.billed>0 ? 'Partly billed' : 'Not billed');
     const r = document.createElement('div');
     r.className = 'draw-track st-'+st.replace(/\s/g,'').toLowerCase();
-    r.innerHTML = `<span class="dt-name">${escapeHtml(t.label)}</span><span class="dt-amt">${fmt(t.amount)}</span><span class="dt-st">${st}</span>`;
+    r.innerHTML = `<span class="dt-name">${escapeHtml(bill.label)}</span><span class="dt-amt">${fmt(bill.amount)}</span><span class="dt-st">${billStatus[st]||st}</span>`;
     track.appendChild(r);
   });
 
   const list = document.getElementById('payList');
-  if(!clientInvoices().length){ list.innerHTML='<p class="pr-empty-note-ui">No invoices yet.</p>'; return; }
+  if(!clientInvoices().length){ list.innerHTML=`<p class="pr-empty-note-ui">${t('inv.none')}</p>`; return; }
   clientInvoices().slice().reverse().forEach(p=>{
     const open = !invoicePaid(p);
     const row = document.createElement('div'); row.className='proj-row inv-row'+(open?' open':'');
     row.innerHTML = `
       <div class="proj-row-main">
-        <div class="proj-row-title">${escapeHtml(p.label || 'Payment')}</div>
-        <div class="proj-row-sub">${p.number?escapeHtml(p.number)+' · ':''}${p.date?prettyDate(p.date):'No date'}${p.method?(' · '+escapeHtml(p.method)):''}${p.notes?(' · '+escapeHtml(p.notes)):''}</div>
+        <div class="proj-row-title">${escapeHtml(p.label || t('inv.payment'))}</div>
+        <div class="proj-row-sub">${p.number?escapeHtml(p.number)+' · ':''}${p.date?prettyDate(p.date):t('inv.noDate')}${p.method?(' · '+escapeHtml(p.method)):''}${p.notes?(' · '+escapeHtml(p.notes)):''}</div>
         <div class="inv-actions">
-          <span class="inv-st ${open?'open':'paid'}">${open?'Awaiting payment':'Paid'+(p.paidDate?' '+prettyDate(p.paidDate):'')}</span>
-          ${open?'<button class="inv-markpaid">Mark paid</button>':''}
-          <button class="inv-print">Print invoice</button>
-          <label class="doc-lang">${t('docLang')} <select data-doclang="invoice"><option value="en">English</option><option value="es">Español</option></select></label>
+          <span class="inv-st ${open?'open':'paid'}">${open?t('inv.awaiting'):t('inv.paid')+(p.paidDate?' '+prettyDate(p.paidDate):'')}</span>
+          ${open?`<button class="inv-markpaid">${t('inv.markPaid')}</button>`:''}
+          <button class="inv-print">${t('inv.print')}</button>
+          <button type="button" class="inv-email">${t('send.email')}</button>
+          <button type="button" class="inv-text">${t('send.text')}</button>
+          <label class="doc-lang">${t('docLang')} <select data-doclang="invoice"><option value="en">English</option><option value="es">Español</option><option value="pt">Português</option></select></label>
         </div>
       </div>
       <div class="proj-row-amt">${fmt(p.amount)}</div>
-      <button class="proj-del" aria-label="Delete invoice">✕</button>`;
+      <button class="proj-del" aria-label="${t('inv.delete')}">✕</button>`;
     const mp = row.querySelector('.inv-markpaid');
-    if(mp) mp.onclick = ()=>{ p.status='paid'; p.paidDate=todayStr(); renderProjectScreen(); showToast('Marked paid'); };
+    if(mp) mp.onclick = ()=>{ p.status='paid'; p.paidDate=todayStr(); renderProjectScreen(); showToast(t('inv.markedPaid')); };
     bindDocLang(row);
     row.querySelector('.inv-print').onclick = ()=> openOrDownloadDocument(withDocLang(selectedDocLang(row, 'invoice'), () => buildInvoiceDocHtml(p)), 'SiteBid-'+(p.number||'Invoice'));
+    const sendInv = (kind)=> { const html = withDocLang(selectedDocLang(row, 'invoice'), () => buildInvoiceDocHtml(p)); if(window.__sitebidSendDoc) window.__sitebidSendDoc(html, 'SiteBid-'+(p.number||'Invoice'), kind); };
+    row.querySelector('.inv-email').onclick = ()=> sendInv('email');
+    row.querySelector('.inv-text').onclick = ()=> sendInv('sms');
     row.querySelector('.proj-del').onclick = ()=>{
-      if(!confirm('Delete this invoice record?')) return;
+      if(!confirm(t('inv.deleteConfirm'))) return;
       state.project.payments = state.project.payments.filter(x=>x.id!==p.id);
       renderProjectScreen();
     };
@@ -3132,8 +3199,9 @@ function qbEstimateParts(includeDraws){
   const schedule = t('qb.schedule') + '\n' + dr.rows.map(r=> `  • ${drawLabel(r)}: ${fmt(r.amount)}`).join('\n');
   const terms = t('qb.termsTitle') + '\n' + t('qb.terms');
   const scheduleTerms = schedule + '\n\n' + terms;
+  const taxLine = T.tax > 0 ? `\n${t('tax.line')}: ${fmt(T.tax)}` : '';
   const footer = includeDraws ? '\n\n' + scheduleTerms : '';
-  return { T, rooms, whole: t('qb.scopeTitle') + '\n\n' + roomBlocks.join('\n\n') + footer, footer, scheduleTerms };
+  return { T, rooms, whole: t('qb.scopeTitle') + '\n\n' + roomBlocks.join('\n\n') + taxLine + footer, footer, scheduleTerms };
 }
 async function copyText(text, btn){
   let ok = false;
@@ -3194,6 +3262,18 @@ function openQbEstimateSheet(){
   });
 }
 
+function signedBlock(docType){
+  const sig = state.signatures && state.signatures[docType];
+  if(!sig || !sig.name) return '';
+  const img = sig.image ? `<img alt="" src="${sig.image}" style="height:64px">` : '<div class="ln"></div>';
+  return `${img}<b>${escapeHtml(sig.name)}</b><small>${escapeHtml(sig.at)} · ${fmt(sig.total)}</small>`;
+}
+function proposalPhotos(){
+  const on = document.getElementById('includePhotos');
+  const photos = (window.__sitebidPhotoCache || []).filter(p => !state.jobId || p.jobId === state.jobId);
+  if(!on || !on.checked || !photos.length) return '';
+  return `<div class="pr-photos">${photos.map(p => `<figure><img alt="${escapeHtml(p.caption||t('photo.job'))}" src="${p.dataUrl}" style="max-width:100%"><figcaption>${escapeHtml(p.caption||'')}</figcaption></figure>`).join('')}</div>`;
+}
 function buildChangeOrderDocHtml(co){
   const c = state.client, totals = coTotals(co);
   const base = projectTotals().grand;
@@ -3216,10 +3296,11 @@ function buildChangeOrderDocHtml(co){
       <div class="pr-sum-row"><span>${t('pdf.coBefore')}</span><span>${fmt(before)}</span></div>
       <div class="pr-sum-row"><span>${t('pdf.thisCO')}</span><span>${totals.sell<0?'':'+'}${fmt(totals.sell)}</span></div>
       <div class="pr-sum-row grand"><span>${t('pdf.newContract')}</span><span>${fmt(before + totals.sell)}</span></div>
+      ${state.taxMode === 'all' && (parseFloat(state.taxRate)||0) > 0 ? `<div class="pr-sum-row"><span>${t('tax.line')}</span><span>${fmt(Math.round(totals.sell * (parseFloat(state.taxRate)||0)) / 100)}</span></div>` : ''}
       ${co.scheduleDays ? `<div class="pr-sum-row"><span>${t('pdf.scheduleImpact')}</span><span>+${co.scheduleDays} ${co.scheduleDays>1?t('pdf.workdays'):t('pdf.workday')}</span></div>` : ''}
     </div>
     <div class="pr-terms"><p>${t('pdf.coTerms')}</p></div>
-    <div class="doc-sig"><div><div class="ln"></div><b>${t('pdf.clientSignature')}</b><small>${t('pdf.dateLine')}</small></div><div><div class="ln"></div><b>${COMPANY.legalName}</b><small>${t('pdf.dateLine')}</small></div></div>`;
+    <div class="doc-sig"><div>${signedBlock('changeorder') || '<div class="ln"></div><b>'+t('pdf.clientSignature')+'</b><small>'+t('pdf.dateLine')+'</small>'}</div><div><div class="ln"></div><b>${COMPANY.legalName}</b><small>${t('pdf.dateLine')}</small></div></div>`;
   return docShell(`${t('pdf.changeOrder')} #${co.number} — ${c.name||''}`, body);
 }
 function buildInvoiceDocHtml(p){
@@ -3240,13 +3321,15 @@ function buildInvoiceDocHtml(p){
     <div class="pr-summary">
       <div class="pr-summary-title">${t('pdf.contractSummary')}</div>
       <div class="pr-sum-row"><span>${t('pdf.originalContract')}</span><span>${fmt(projectTotals().grand)}</span></div>
+      ${projectTotals().tax > 0 ? `<div class="pr-sum-row"><span>${t('tax.line')}</span><span>${fmt(projectTotals().tax)}</span></div><div class="pr-sum-row"><span>${t('tax.due')}</span><span>${fmt(projectTotals().amountDue)}</span></div>` : ''}
       ${approvedCOTotal() ? `<div class="pr-sum-row"><span>${t('pdf.approvedCO')}</span><span>${fmt(approvedCOTotal())}</span></div>` : ''}
       <div class="pr-sum-row"><span>${t('pdf.currentContract')}</span><span>${fmt(contract)}</span></div>
       <div class="pr-sum-row"><span>${open?t('pdf.paidToDate'):t('pdf.otherPayments')}</span><span>${fmt(paidOthers)}</span></div>
       ${open?'':`<div class="pr-sum-row"><span>${t('pdf.thisPayment')}</span><span>${fmt(p.amount)}</span></div>`}
       <div class="pr-sum-row grand"><span>${open?t('pdf.balanceAfter'):t('pdf.balanceLeft')}</span><span>${fmt(balanceAfter)}</span></div>
     </div>
-    <div class="pr-terms"><p>${t('pdf.thanks')} ${COMPANY.payableTo} ${t('pdf.questionsCall')} ${COMPANY.phone}.</p></div>`;
+    <div class="pr-terms"><p>${t('pdf.thanks')} ${COMPANY.payableTo} ${t('pdf.questionsCall')} ${COMPANY.phone}.</p></div>
+    <div class="doc-sig"><div>${signedBlock('invoice') || '<div class="ln"></div><b>'+t('pdf.clientSignature')+'</b><small>'+t('pdf.dateLine')+'</small>'}</div></div>`;
   return docShell(`${t('pdf.invoice')} ${p.number||''} — ${c.name||''}`, body);
 }
 
@@ -3357,9 +3440,9 @@ function renderProjectExport(body){
   body.innerHTML = `
     <p class="project-tab-note">These pull live from the schedule, invoices, payments and allowance data recorded on this project. Save the job first so the numbers reflect your latest entries.</p>
     <button class="print-btn" id="btnInternalBreakdown">${t('internalBreakdown')}</button>
-    <label class="doc-lang">${t('docLang')} <select data-doclang="internal-breakdown"><option value="en">English</option><option value="es">Español</option></select></label>
+    <label class="doc-lang">${t('docLang')} <select data-doclang="internal-breakdown"><option value="en">English</option><option value="es">Español</option><option value="pt">Português</option></select></label>
     <button class="print-btn" id="btnClientBreakdown" style="margin-top:8px;border-color:var(--ink-dim);color:var(--ink-dim);">${t('clientBreakdown')}</button>
-    <label class="doc-lang">${t('docLang')} <select data-doclang="client-breakdown"><option value="en">English</option><option value="es">Español</option></select></label>
+    <label class="doc-lang">${t('docLang')} <select data-doclang="client-breakdown"><option value="en">English</option><option value="es">Español</option><option value="pt">Português</option></select></label>
     <button class="print-btn" id="btnScheduleCal" style="margin-top:8px;border-color:var(--ink-dim);color:var(--ink-dim);">Generate client schedule calendar (PDF)</button>
     <button class="print-btn" id="btnQbThis" style="margin-top:8px;border-color:#7fae68;color:#9cc489;">QuickBooks export — this job (CSV)</button>
   `;
@@ -3718,7 +3801,7 @@ document.getElementById('btnShare').addEventListener('click', async (event)=>{
   const name = (state.client.name || '').trim() || t('proj.untitled');
   const payload = buildShare({
     title: t('share.title').replaceAll('{name}', name),
-    total: fmt(projectTotals().grand),
+    total: fmt(projectTotals().tax > 0 ? projectTotals().amountDue : projectTotals().grand),
   });
   const nav = navigator;
   const outcome = await deliverShare(payload, {
@@ -3838,6 +3921,10 @@ function buildProposalBodyHtml(brand){
     html += `<div class="pr-sum-row"><span>${t('pdf.discount')}</span><span>-${fmt(totals.discountAmount)}</span></div>`;
   }
   html += `<div class="pr-sum-row grand"><span>${t('pdf.grand')}</span><span>${fmt(totals.grand)}</span></div>`;
+  if(totals.tax > 0){
+    html += `<div class="pr-sum-row"><span>${t('tax.line')}</span><span>${fmt(totals.tax)}</span></div>`;
+    html += `<div class="pr-sum-row grand"><span>${t('tax.due')}</span><span>${fmt(totals.amountDue)}</span></div>`;
+  }
 
   html += `<div class="pr-draw-title">${t('pdf.draws')}</div>
     ${drawRowsHtml('pr-sum-row', totals.grand)}
@@ -3851,11 +3938,12 @@ function buildProposalBodyHtml(brand){
 
   html += `<div class="pr-terms-title">${t('pdf.acceptance')}</div>
     <p class="pr-terms">${t('pdf.acceptBody')}</p>
+    ${proposalPhotos()}
     <div class="pr-signatures">
     <div class="pr-sig-block">
-      <div class="pr-sig-line"></div>
+      ${state.signatures && state.signatures.proposal && state.signatures.proposal.image ? `<img alt="" src="${state.signatures.proposal.image}" style="height:64px">` : '<div class="pr-sig-line"></div>'}
       <div class="pr-sig-label">${t('pdf.clientSig')}</div>
-      <div class="pr-sig-date">${t('pdf.dateLine')}</div>
+      <div class="pr-sig-date">${state.signatures && state.signatures.proposal ? escapeHtml(state.signatures.proposal.name)+' · '+escapeHtml(state.signatures.proposal.at) : t('pdf.dateLine')}</div>
     </div>
     <div class="pr-sig-block">
       <div class="pr-sig-line"></div>
@@ -4515,6 +4603,11 @@ if (langSel) {
 onLangChange(() => { fillCompanyChrome(); renderAll(); });
 fillCompanyChrome();
 applyContrast(storedContrast());
+window.__sitebidState = () => state;
+window.__sitebidSave = () => saveQuote(true);
+window.__sitebidTotals = () => projectTotals();
+window.__sitebidRerender = () => renderAll();
+window.__sitebidProposalHtml = () => buildStandaloneProposalHtml();
 export function documentsForLangTest(next, invoice) {
   const saved = state;
   state = next;

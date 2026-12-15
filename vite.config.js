@@ -16,14 +16,20 @@ function versionJson() {
       this.emitFile({
         type: 'asset',
         fileName: 'version.json',
-        source: JSON.stringify({ version: 'v007', sha, sha7: sha.slice(0, 7), buildDate: built }, null, 2) + '\n',
+        source: JSON.stringify({ version: 'v008', sha, sha7: sha.slice(0, 7), buildDate: built }, null, 2) + '\n',
       });
     },
   };
 }
 
+function runningSha() {
+  try { return execSync('git rev-parse HEAD', { encoding: 'utf8' }).trim(); }
+  catch (e) { return ''; }
+}
+
 export default defineConfig({
   base: './',
+  define: { __SITEBID_SHA__: JSON.stringify(runningSha()) },
   plugins: [versionJson()],
   build: { outDir: 'dist', emptyOutDir: true },
 });
