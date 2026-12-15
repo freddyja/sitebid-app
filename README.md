@@ -1,0 +1,25 @@
+# SiteBid
+
+SiteBid is an on-site remodeling quote tool. It runs in the browser. Quotes, invoices, schedules, and exports stay in `localStorage` on the device. There is no server and no account.
+
+Quote it on site.
+
+## Scripts
+
+```bash
+npm install
+npm test
+npm run build
+```
+
+`npm test` checks the quote math, the color contrast pairs, and that English and Spanish use the same strings with the same totals. `npm run build` writes a static site to `dist/`, including `version.json`.
+
+## Hosting
+
+`dist/` is plain files. Put that folder on any static host, including under a subpath such as `/sitebid/` — for example `https://computingmadeeasy.org/sitebid/`.
+
+The Vite `base` is `./`, so the built HTML points at `./assets/…`, `./manifest.webmanifest`, `./icon.svg`, `./icon-192.png`, and `./icon-512.png`. The manifest `start_url` and `scope` are `./`, and the service worker is registered as `./sw.js`. From a page at `https://computingmadeeasy.org/sitebid/`, those resolve inside `/sitebid/` and the worker’s scope is `https://computingmadeeasy.org/sitebid/`.
+
+Serve the folder as `/sitebid/` with a trailing slash (or as `/sitebid/index.html`). Company details live in `src/company.js`.
+
+The version shown in About is **v006 · build** plus the short commit id from `dist/version.json`. English is the default. **Settings: Language** switches the app to Español and stores the choice on this device. Each PDF and the QuickBooks export has its own English / Español control, which starts in English and does not change the app language.

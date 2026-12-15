@@ -1,0 +1,982 @@
+[
+  [
+    "Design through close-out",
+    "Diseño hasta el cierre"
+  ],
+  [
+    "Smoke Alarms — material & install",
+    "Detectores de humo — material e instalación"
+  ],
+  [
+    "Old materials haul & disposal (home)",
+    "Retiro y disposición de materiales viejos (vivienda)"
+  ],
+  [
+    "Condo haul away & disposal",
+    "Retiro y disposición en condominio"
+  ],
+  [
+    "Move furniture",
+    "Mover muebles"
+  ],
+  [
+    "Backfill trench w/ concrete (moisture barrier)",
+    "Rellenar la zanja con concreto (barrera de humedad)"
+  ],
+  [
+    "Bust concrete, remove dirt, backfill",
+    "Romper concreto, retirar tierra y rellenar"
+  ],
+  [
+    "Run new gas line",
+    "Tender línea nueva de gas"
+  ],
+  [
+    "Run wiring — interior walls",
+    "Tender cableado — muros interiores"
+  ],
+  [
+    "Run wiring — exterior walls",
+    "Tender cableado — muros exteriores"
+  ],
+  [
+    "Run dedicated 220 line to oven",
+    "Tender línea dedicada de 220 al horno"
+  ],
+  [
+    "Run wiring through subfloor (not concrete)",
+    "Tender cableado por el contrapiso (no concreto)"
+  ],
+  [
+    "Run wiring through concrete slab",
+    "Tender cableado por la losa de concreto"
+  ],
+  [
+    "Recessed LED can light",
+    "Luz empotrada LED"
+  ],
+  [
+    "Light fixture / pendant",
+    "Luminaria / colgante"
+  ],
+  [
+    "Chandelier install",
+    "Instalación de candelabro"
+  ],
+  [
+    "Ceiling fan install",
+    "Instalación de ventilador de techo"
+  ],
+  [
+    "Run wiring through floor (someone else trenches)",
+    "Tender cableado por el piso (otro abre la zanja)"
+  ],
+  [
+    "Minor mold remediation",
+    "Remediación menor de moho"
+  ],
+  [
+    "Metal framing",
+    "Estructura metálica"
+  ],
+  [
+    "Scrape popcorn",
+    "Raspar textura de palomita"
+  ],
+  [
+    "Skim & texture",
+    "Emparejar y texturizar"
+  ],
+  [
+    "Wallpaper prep & install",
+    "Preparar e instalar papel tapiz"
+  ],
+  [
+    "Move A/C duct",
+    "Mover ducto de aire acondicionado"
+  ],
+  [
+    "Run new A/C duct",
+    "Tender ducto nuevo de aire acondicionado"
+  ],
+  [
+    "Deco Panels",
+    "Paneles decorativos"
+  ],
+  [
+    "Hood shroud install (pre-fab)",
+    "Instalar cubierta prefabricada de la campana"
+  ],
+  [
+    "Appliance handles & pulls — panel-ready (install)",
+    "Manijas de electrodomésticos — listos para panel (instalación)"
+  ],
+  [
+    "Measurement, pick-up, fabrication & delivery",
+    "Medida, recolección, fabricación y entrega"
+  ],
+  [
+    "Porcelain slab installation",
+    "Instalación de losa de porcelana"
+  ],
+  [
+    "Waterfall for counter — install (per side)",
+    "Cascada de cubierta — instalación (por lado)"
+  ],
+  [
+    "Mitered edging",
+    "Canto en inglete"
+  ],
+  [
+    "Pop-up outlet (required: peninsula >6 ft w/ overhang)",
+    "Tomacorriente retráctil (requerido: península de más de 6 pies con volado)"
+  ],
+  [
+    "New duct for hood inside attic (tie to existing)",
+    "Ducto nuevo de la campana en el ático (conectar al existente)"
+  ],
+  [
+    "Vent hood through soffit",
+    "Ventilar la campana por el sofito"
+  ],
+  [
+    "Vent hood through roof",
+    "Ventilar la campana por el techo"
+  ],
+  [
+    "Professional cleaning (kitchen)",
+    "Limpieza profesional (cocina)"
+  ],
+  [
+    "Final trim out & close out (kitchen)",
+    "Acabado final y cierre (cocina)"
+  ],
+  [
+    "Bathroom",
+    "Baño"
+  ],
+  [
+    "Additional design revision (1 included)",
+    "Revisión adicional de diseño (1 incluida)"
+  ],
+  [
+    "Schluter dry pack / wet area",
+    "Mortero seco Schluter / área húmeda"
+  ],
+  [
+    "Kerdi band waterproofing only",
+    "Solo impermeabilización con banda Kerdi"
+  ],
+  [
+    "Kerdi board waterproofing",
+    "Impermeabilización con tablero Kerdi"
+  ],
+  [
+    "Shampoo niche (framing)",
+    "Nicho para champú (estructura)"
+  ],
+  [
+    "Pre-fab niche",
+    "Nicho prefabricado"
+  ],
+  [
+    "Mitered edge for niche",
+    "Canto en inglete del nicho"
+  ],
+  [
+    "Shampoo corner shelves (per 2)",
+    "Repisas de esquina para champú (por 2)"
+  ],
+  [
+    "Pre-fab corner bench",
+    "Banca de esquina prefabricada"
+  ],
+  [
+    "Pre-fab regular bench",
+    "Banca regular prefabricada"
+  ],
+  [
+    "Build bench w/ Kerdi board",
+    "Construir banca con tablero Kerdi"
+  ],
+  [
+    "Free-standing tub drain",
+    "Drenaje de tina independiente"
+  ],
+  [
+    "Free-standing tub rough-in",
+    "Instalación en bruto de tina independiente"
+  ],
+  [
+    "Free-standing tub trim-out",
+    "Acabado de tina independiente"
+  ],
+  [
+    "Jetted tub rough-in",
+    "Instalación en bruto de tina de hidromasaje"
+  ],
+  [
+    "Jetted tub trim-out",
+    "Acabado de tina de hidromasaje"
+  ],
+  [
+    "Mini sub panel install",
+    "Instalar subtablero pequeño"
+  ],
+  [
+    "Dedicated 220 line install",
+    "Instalar línea dedicada de 220"
+  ],
+  [
+    "GFI outlet for control panel",
+    "Tomacorriente GFCI para el tablero de control"
+  ],
+  [
+    "Add lights in niche (per light)",
+    "Agregar luces en el nicho (por luz)"
+  ],
+  [
+    "Exhaust fan install",
+    "Instalar extractor"
+  ],
+  [
+    "Exhaust fan + vent through roof",
+    "Extractor más ventilación por el techo"
+  ],
+  [
+    "Exhaust fan + vent through soffit",
+    "Extractor más ventilación por el sofito"
+  ],
+  [
+    "Hardie backer cement board",
+    "Tablero de cemento Hardie"
+  ],
+  [
+    "ProFlex sound control — install (condos/HOA)",
+    "Control de sonido ProFlex — instalación (condominios/asociación)"
+  ],
+  [
+    "Transition strip",
+    "Tira de transición"
+  ],
+  [
+    "Connect new toilet w/ new shutoff valve",
+    "Conectar inodoro nuevo con llave de paso nueva"
+  ],
+  [
+    "Re-install existing toilet",
+    "Reinstalar el inodoro existente"
+  ],
+  [
+    "Connect new bidet",
+    "Conectar bidé nuevo"
+  ],
+  [
+    "Professional cleaning (1 bathroom)",
+    "Limpieza profesional (1 baño)"
+  ],
+  [
+    "Final trim out & close out (bathroom)",
+    "Acabado final y cierre (baño)"
+  ],
+  [
+    "Service call",
+    "Visita de servicio"
+  ],
+  [
+    "Smoke alarms - material & install",
+    "Detectores de humo — material e instalación"
+  ],
+  [
+    "Insulation",
+    "Aislamiento"
+  ],
+  [
+    "Inside lighting addition",
+    "Adición de iluminación interior"
+  ],
+  [
+    "Handles — install (all)",
+    "Manijas — instalación (todas)"
+  ],
+  [
+    "ProFlex sound control — install",
+    "Control de sonido ProFlex — instalación"
+  ],
+  [
+    "Fireplace",
+    "Chimenea"
+  ],
+  [
+    "Verify fuel type before quoting — gas requires permitting",
+    "Verifique el tipo de combustible antes de cotizar: el gas requiere permiso"
+  ],
+  [
+    "Additional design (fireplace)",
+    "Diseño adicional (chimenea)"
+  ],
+  [
+    "Fireplace framing",
+    "Estructura de la chimenea"
+  ],
+  [
+    "Hardi backer fireproof walls install (code: 6\" around opening)",
+    "Instalar muros cortafuego con Hardie (código: 6 pulg. alrededor de la abertura)"
+  ],
+  [
+    "Fireplace system install (no vent connection change; +$800 if change)",
+    "Instalar sistema de chimenea (sin cambio de conexión de ventilación; +$800 si cambia)"
+  ],
+  [
+    "New dedicated 120v wiring install",
+    "Instalar cableado dedicado nuevo de 120 V"
+  ],
+  [
+    "GFI outlet install (for control panel)",
+    "Instalar tomacorriente GFCI (para el tablero de control)"
+  ],
+  [
+    "Stone — install",
+    "Piedra — instalación"
+  ],
+  [
+    "Shiplap wall — install",
+    "Muro de shiplap — instalación"
+  ],
+  [
+    "Mantel framing",
+    "Estructura de la repisa"
+  ],
+  [
+    "Mantel install",
+    "Instalar la repisa"
+  ],
+  [
+    "Deco panels",
+    "Paneles decorativos"
+  ],
+  [
+    "Move furniture (Revive-style waiver: not liable for damage)",
+    "Mover muebles (descargo: no nos hacemos responsables por daños)"
+  ],
+  [
+    "Wood subfloor replacement",
+    "Reemplazo del contrapiso de madera"
+  ],
+  [
+    "Hardie backer cement board (req. 2nd floor / elevated)",
+    "Tablero de cemento Hardie (requerido en segundo piso / elevado)"
+  ],
+  [
+    "Stairnose — install",
+    "Nariz de escalera — instalación"
+  ],
+  [
+    "Installation of WhisperMat",
+    "Instalación de WhisperMat"
+  ],
+  [
+    "Carbon monoxide detector",
+    "Detector de monóxido de carbono"
+  ],
+  [
+    "Whole home surge protection",
+    "Protección contra sobretensión de toda la vivienda"
+  ],
+  [
+    "EV charger — hardwire to panel (wire, piping, built-in GFCI)",
+    "Cargador de vehículo — cableado fijo al tablero (cable, tubería y GFCI integrado)"
+  ],
+  [
+    "EV charger — dedicated 220 line (GFI breaker + heavy duty outlet)",
+    "Cargador de vehículo — línea dedicada de 220 (interruptor GFCI y tomacorriente de servicio pesado)"
+  ],
+  [
+    "Generator inlet 50 amp — hardwire to panel (inlet + interlock kit)",
+    "Toma de generador de 50 amperios — cableado fijo al tablero (toma y kit de enclavamiento)"
+  ],
+  [
+    "Hot water heater TANK (20–80 gal) — install (incl. removal/disposal)",
+    "Calentador de depósito (20–80 gal) — instalación (incluye retiro y disposición)"
+  ],
+  [
+    "Hot water heater TANKLESS — install (no condos)",
+    "Calentador de paso — instalación (no condominios)"
+  ],
+  [
+    "Additional wiring — hardwire to panel (wire & piping, GFCI)",
+    "Cableado adicional — conexión fija al tablero (cable, tubería y GFCI)"
+  ],
+  [
+    "Additional wiring — dedicated 220 line to panel",
+    "Cableado adicional — línea dedicada de 220 al tablero"
+  ],
+  [
+    "Engineering",
+    "Ingeniería"
+  ],
+  [
+    "Site assessment, plans, permitting",
+    "Evaluación en sitio, planos y permisos"
+  ],
+  [
+    "Design Services",
+    "Servicios de diseño"
+  ],
+  [
+    "Flat-fee design packages",
+    "Paquetes de diseño a precio fijo"
+  ],
+  [
+    "Living Room Design",
+    "Diseño de sala"
+  ],
+  [
+    "Great Room / Family Room Design",
+    "Diseño de estancia / sala familiar"
+  ],
+  [
+    "Dining Room Design",
+    "Diseño de comedor"
+  ],
+  [
+    "Home Office Design",
+    "Diseño de oficina en casa"
+  ],
+  [
+    "Guest Bedroom Design",
+    "Diseño de recámara de visitas"
+  ],
+  [
+    "Primary Bedroom Design",
+    "Diseño de recámara principal"
+  ],
+  [
+    "Mudroom Design",
+    "Diseño de vestíbulo de servicio"
+  ],
+  [
+    "Laundry Room Design",
+    "Diseño de cuarto de lavado"
+  ],
+  [
+    "Butler's Pantry Design",
+    "Diseño de antecomedor"
+  ],
+  [
+    "Wet Bar Design",
+    "Diseño de bar húmedo"
+  ],
+  [
+    "Wine Cellar Design (starting at)",
+    "Diseño de cava (a partir de)"
+  ],
+  [
+    "Additional design revision",
+    "Revisión adicional de diseño"
+  ],
+  [
+    "Furnishing design add-on package (starting at)",
+    "Paquete adicional de diseño de mobiliario (a partir de)"
+  ],
+  [
+    "Floating / adjustable shelves",
+    "Repisas flotantes / ajustables"
+  ],
+  [
+    "Back panel / shiplap / wall treatment",
+    "Panel posterior / shiplap / tratamiento de muro"
+  ],
+  [
+    "Crown, base & trim",
+    "Cornisa, zoclo y molduras"
+  ],
+  [
+    "LED accent lighting",
+    "Iluminación de acento LED"
+  ],
+  [
+    "Delivery & installation",
+    "Entrega e instalación"
+  ],
+  [
+    "Design & drawings",
+    "Diseño y dibujos"
+  ],
+  [
+    "Haul-away & cleanup",
+    "Retiro y limpieza"
+  ],
+  [
+    "Dedicated outlet / circuit (beverage fridge)",
+    "Tomacorriente / circuito dedicado (refrigerador de bebidas)"
+  ],
+  [
+    "Beverage fridge / wine cooler — install",
+    "Refrigerador de bebidas / enfriador de vino — instalación"
+  ],
+  [
+    "LED & accent lighting",
+    "Iluminación LED y de acento"
+  ],
+  [
+    "Anything that isn't on the price list — priced line by line",
+    "Lo que no esté en la lista de precios se cotiza partida por partida"
+  ],
+  [
+    "Carpentry / millwork",
+    "Carpintería / ebanistería"
+  ],
+  [
+    "Blank line items for anything outside original scope",
+    "Partidas en blanco para lo que quede fuera del alcance original"
+  ],
+  [
+    "Remodel",
+    "Remodelación"
+  ],
+  [
+    "Backfill trench w/ concrete",
+    "Rellenar la zanja con concreto"
+  ],
+  [
+    "Water line for fridge",
+    "Línea de agua para el refrigerador"
+  ],
+  [
+    "Run wiring through subfloor",
+    "Tender cableado por el contrapiso"
+  ],
+  [
+    "New dedicated circuit",
+    "Circuito dedicado nuevo"
+  ],
+  [
+    "GFI outlets",
+    "Tomacorrientes GFCI"
+  ],
+  [
+    "Recessed can lights",
+    "Luces empotradas"
+  ],
+  [
+    "Pendant / light fixtures",
+    "Colgantes / luminarias"
+  ],
+  [
+    "Floating shelves — install",
+    "Repisas flotantes — instalación"
+  ],
+  [
+    "Decorative wall range hood — encase w/ panels",
+    "Campana decorativa de pared — revestir con paneles"
+  ],
+  [
+    "Appliance handles & pulls — install",
+    "Manijas de electrodomésticos — instalación"
+  ],
+  [
+    "Pop-up outlet (peninsula >6ft w/ overhang)",
+    "Tomacorriente retráctil (península de más de 6 pies con volado)"
+  ],
+  [
+    "Stone (matching counter)",
+    "Piedra (igual a la cubierta)"
+  ],
+  [
+    "Microwave",
+    "Microondas"
+  ],
+  [
+    "Vented microwave",
+    "Microondas con ventilación"
+  ],
+  [
+    "Stove top",
+    "Parrilla"
+  ],
+  [
+    "Oven (floor)",
+    "Horno (de piso)"
+  ],
+  [
+    "Wall oven",
+    "Horno de pared"
+  ],
+  [
+    "Fridge (36\" or less)",
+    "Refrigerador (36 pulg. o menos)"
+  ],
+  [
+    "Dishwasher",
+    "Lavavajillas"
+  ],
+  [
+    "Garbage disposal",
+    "Triturador de basura"
+  ],
+  [
+    "Ice maker / wine cooler",
+    "Máquina de hielo / enfriador de vino"
+  ],
+  [
+    "Washer/dryer",
+    "Lavadora/secadora"
+  ],
+  [
+    "New range hood (pre-fab)",
+    "Campana nueva (prefabricada)"
+  ],
+  [
+    "New duct for hood inside attic",
+    "Ducto nuevo de la campana en el ático"
+  ],
+  [
+    "New baseboards with the floor?",
+    "¿Zoclos nuevos con el piso?"
+  ],
+  [
+    "Any ceiling, trim, or touch-up finishes?",
+    "¿Algún acabado de techo, moldura o retoque?"
+  ],
+  [
+    "Include standard close-out — cleaning & final trim/punch-out?",
+    "¿Incluir el cierre estándar: limpieza y acabado final / pendientes?"
+  ],
+  [
+    "Skip for now",
+    "Omitir por ahora"
+  ],
+  [
+    "Which bathroom is this?",
+    "¿Qué baño es este?"
+  ],
+  [
+    "Powder bath",
+    "Medio baño"
+  ],
+  [
+    "Guest bathroom",
+    "Baño de visitas"
+  ],
+  [
+    "Primary bathroom",
+    "Baño principal"
+  ],
+  [
+    "Any additional design revisions beyond the 1 included?",
+    "¿Revisiones de diseño adicionales, aparte de la que ya está incluida?"
+  ],
+  [
+    "What's going in the wet area?",
+    "¿Qué irá en el área húmeda?"
+  ],
+  [
+    "Nothing changing",
+    "Nada cambia"
+  ],
+  [
+    "Standard tub (drop-in)",
+    "Tina estándar (empotrada)"
+  ],
+  [
+    "Free-standing tub",
+    "Tina independiente"
+  ],
+  [
+    "Cast iron tub",
+    "Tina de hierro fundido"
+  ],
+  [
+    "Jetted tub",
+    "Tina de hidromasaje"
+  ],
+  [
+    "Backer + Kerdi band waterproofing",
+    "Base más impermeabilización con banda Kerdi"
+  ],
+  [
+    "Any tub add-ons?",
+    "¿Complementos de la tina?"
+  ],
+  [
+    "Run wiring through floor",
+    "Tender cableado por el piso"
+  ],
+  [
+    "Dedicated wiring for jetted tub (if not existing)",
+    "Cableado dedicado para la tina de hidromasaje (si no existe)"
+  ],
+  [
+    "New bathroom floor?",
+    "¿Piso nuevo del baño?"
+  ],
+  [
+    "Square footage of LVP floor?",
+    "¿Cuántos pies cuadrados de piso vinílico?"
+  ],
+  [
+    "Condo / HOA sound control required?",
+    "¿Se exige control de sonido del condominio o de la asociación?"
+  ],
+  [
+    "New baseboards & transitions with the floor?",
+    "¿Zoclos y transiciones nuevos con el piso?"
+  ],
+  [
+    "Standard baseboards",
+    "Zoclos estándar"
+  ],
+  [
+    "Oversized (73–96\")",
+    "Extra grande (73–96 pulg.)"
+  ],
+  [
+    "Toilet & bidet work?",
+    "¿Trabajo de inodoro y bidé?"
+  ],
+  [
+    "No change",
+    "Sin cambio"
+  ],
+  [
+    "New toilet connection",
+    "Conexión de inodoro nuevo"
+  ],
+  [
+    "New toilet + bidet",
+    "Inodoro nuevo y bidé"
+  ],
+  [
+    "TP holder, towel bars, etc.",
+    "Portarrollos, toalleros, etc."
+  ],
+  [
+    "Any crown molding or wallpaper?",
+    "¿Cornisa o papel tapiz?"
+  ],
+  [
+    "Old materials haul & disposal",
+    "Retiro y disposición de materiales viejos"
+  ],
+  [
+    "LVP",
+    "Piso vinílico"
+  ],
+  [
+    "Include standard close-out?",
+    "¿Incluir el cierre estándar?"
+  ],
+  [
+    "Fuel type — electric, propane, or natural gas?",
+    "Tipo de combustible: ¿eléctrico, propano o gas natural?"
+  ],
+  [
+    "Electric",
+    "Eléctrico"
+  ],
+  [
+    "Propane / natural gas (permitting required)",
+    "Propano / gas natural (se requiere permiso)"
+  ],
+  [
+    "Hardi backer fireproof walls (6\" around opening)",
+    "Muros cortafuego con Hardie (6 pulg. alrededor de la abertura)"
+  ],
+  [
+    "New fireplace system install?",
+    "¿Instalar un sistema nuevo de chimenea?"
+  ],
+  [
+    "New dedicated 120v wiring",
+    "Cableado dedicado nuevo de 120 V"
+  ],
+  [
+    "GFI outlet install",
+    "Instalar tomacorriente GFCI"
+  ],
+  [
+    "Moving gas lines (over 3ft / new lines)",
+    "Mover líneas de gas (más de 3 pies / líneas nuevas)"
+  ],
+  [
+    "Surround finish?",
+    "¿Acabado del contorno?"
+  ],
+  [
+    "None",
+    "Ninguno"
+  ],
+  [
+    "Stone",
+    "Piedra"
+  ],
+  [
+    "Shiplap",
+    "Shiplap (tablas machihembradas)"
+  ],
+  [
+    "Square footage of stone?",
+    "¿Cuántos pies cuadrados de piedra?"
+  ],
+  [
+    "Square footage of shiplap?",
+    "¿Cuántos pies cuadrados de shiplap?"
+  ],
+  [
+    "Mantel?",
+    "¿Repisa?"
+  ],
+  [
+    "Hardie backer cement board (2nd floor/elevated)",
+    "Tablero de cemento Hardie (segundo piso / elevado)"
+  ],
+  [
+    "Baseboards & transitions?",
+    "¿Zoclos y transiciones?"
+  ],
+  [
+    "Smoke detector",
+    "Detector de humo"
+  ],
+  [
+    "EV charger — hardwire to panel",
+    "Cargador de vehículo — cableado fijo al tablero"
+  ],
+  [
+    "EV charger — dedicated 220 line",
+    "Cargador de vehículo — línea dedicada de 220"
+  ],
+  [
+    "Generator inlet 50 amp",
+    "Toma de generador de 50 amperios"
+  ],
+  [
+    "Water softener — install",
+    "Suavizador de agua — instalación"
+  ],
+  [
+    "Water softener — material",
+    "Suavizador de agua — material"
+  ],
+  [
+    "Hot water heater TANK — install",
+    "Calentador de depósito — instalación"
+  ],
+  [
+    "Hot water heater TANKLESS — install",
+    "Calentador de paso — instalación"
+  ],
+  [
+    "Additional wiring — hardwire",
+    "Cableado adicional — conexión fija"
+  ],
+  [
+    "Additional wiring — dedicated 220",
+    "Cableado adicional — línea dedicada de 220"
+  ],
+  [
+    "Site visit & letter",
+    "Visita a la obra y carta"
+  ],
+  [
+    "Structural plans by architect",
+    "Planos estructurales del arquitecto"
+  ],
+  [
+    "Structural beam addition (price per plans)",
+    "Adición de viga estructural (precio según planos)"
+  ],
+  [
+    "Smoke alarms",
+    "Detectores de humo"
+  ],
+  [
+    "Which design packages apply?",
+    "¿Qué paquetes de diseño aplican?"
+  ],
+  [
+    "Living spaces?",
+    "¿Espacios de estar?"
+  ],
+  [
+    "Specialty spaces?",
+    "¿Espacios especiales?"
+  ],
+  [
+    "Whole-home finish selections?",
+    "¿Selección de acabados de toda la vivienda?"
+  ],
+  [
+    "Any add-ons?",
+    "¿Algún complemento?"
+  ],
+  [
+    "Shiplap",
+    "Shiplap (tablas machihembradas)"
+  ],
+  [
+    "Repaint cabinets — doors",
+    "Repintar gabinetes — puertas"
+  ],
+  [
+    "Repaint cabinets — drawers",
+    "Repintar gabinetes — cajones"
+  ],
+  [
+    "Upper cabinets",
+    "Gabinetes superiores"
+  ],
+  [
+    "Lower cabinets",
+    "Gabinetes inferiores"
+  ],
+  [
+    "Doors & drawer fronts",
+    "Puertas y frentes de cajón"
+  ],
+  [
+    "Upper cabinets / open shelving",
+    "Gabinetes superiores / repisas abiertas"
+  ],
+  [
+    "18\" upper cabinets",
+    "Gabinetes superiores de 18 pulg."
+  ],
+  [
+    "Pantry cabinets (up to 8ft high, 4ft wide)",
+    "Gabinetes de despensa (hasta 8 pies de alto y 4 de ancho)"
+  ],
+  [
+    "New countertops?",
+    "¿Cubiertas nuevas?"
+  ],
+  [
+    "No painting",
+    "Sin pintura"
+  ],
+  [
+    "Decorative Wall Range Hood — encase w/ cabinet panels (install)",
+    "Campana decorativa de pared — revestir con paneles de gabinete (instalación)"
+  ],
+  [
+    "Medicine/Over-the-Toilet Cabinet — Material Allowance",
+    "Gabinete de baño sobre el inodoro — asignación de material"
+  ],
+  [
+    "Demo Wood Existing Flooring",
+    "Demoler el piso de madera existente"
+  ],
+  [
+    "Enter the design fee quoted for this closet.",
+    "Indique el honorario de diseño cotizado para este clóset."
+  ],
+  [
+    "Built-ins around the fireplace — set quantities.",
+    "Muebles empotrados alrededor de la chimenea: indique las cantidades."
+  ],
+  [
+    "Permits & engineering — set quantities for whatever this project needs. (Asked once for the whole project.)",
+    "Permisos e ingeniería: indique las cantidades que este proyecto necesite. (Se pregunta una sola vez para toda la obra.)"
+  ]
+]

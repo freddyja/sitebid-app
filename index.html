@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en" data-contrast="standard">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SiteBid</title>
+<meta name="description" content="SiteBid — quote it on site.">
+<meta name="theme-color" content="#1F2F4A">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SiteBid">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<link rel="manifest" href="./manifest.webmanifest">
+</head>
+<body>
+<div id="appRoot">
+<header class="brand">
+  <div class="brand-row">
+    <div class="wordmark">
+      <div class="wordmark-lockup" aria-label="SiteBid"><span class="wm-site">Site</span><span class="wm-bid">Bid</span></div>
+      <p class="tagline" data-i18n="tagline">Quote it on site.</p>
+      <span class="sub"><span data-i18n="fieldQuotes">Field quotes</span> · <span id="headerPhone"></span></span>
+    </div>
+    <div class="header-actions">
+      <button id="contrastToggle" class="contrast-btn header-contrast" type="button" aria-pressed="false" data-i18n="sunlight">Sunlight mode</button>
+      <div class="mode-toggle" role="group" aria-label="Price view" data-i18n-aria="priceView">
+        <button id="btnClientMode" class="active" type="button" data-i18n="clientView">Client view</button>
+        <button id="btnInternalMode" type="button" data-i18n="internal">Internal</button>
+      </div>
+    </div>
+  </div>
+  <details class="client-bar" id="clientDetails">
+    <summary><span data-i18n="projectDetails">Project details</span> <span class="caret">▾</span><span class="name-preview" id="namePreview">New quote</span></summary>
+    <div class="client-fields">
+      <input type="text" id="cName" data-i18n-placeholder="customerName" placeholder="Customer name" class="full" autocomplete="name">
+      <input type="text" id="cAddress" data-i18n-placeholder="jobAddress" placeholder="Job address" class="full" autocomplete="street-address">
+      <input type="tel" id="cPhone" data-i18n-placeholder="phone" placeholder="Phone" autocomplete="tel">
+      <input type="email" id="cEmail" data-i18n-placeholder="email" placeholder="Email" autocomplete="email">
+      <input type="text" id="cDate" data-i18n-placeholder="dateProject" placeholder="Date / project #">
+      <input type="text" id="cConsultant" data-i18n-placeholder="consultant" placeholder="Design consultant">
+    </div>
+    <div class="save-row settings-row">
+      <label for="appLang"><span data-i18n="settings">Settings</span>: <span data-i18n="language">Language</span></label>
+      <select id="appLang" data-i18n-aria="language" aria-label="Language">
+        <option value="en">English</option>
+        <option value="es">Español</option>
+      </select>
+    </div>
+    <div class="save-row">
+      <button id="btnSave" class="primary" type="button" data-i18n="save">Save job</button>
+      <button id="btnLoad" type="button" data-i18n="allJobs">All jobs</button>
+      <button id="btnNew" type="button" data-i18n="newJob">New job</button>
+    </div>
+    <div class="save-row" style="margin-top:6px;">
+      <label class="visually-hidden" for="jobStatus">Status</label>
+      <select id="jobStatus">
+        <option value="Draft">Status: Draft</option>
+        <option value="Quoted">Status: Quoted</option>
+        <option value="Sold">Status: Sold</option>
+        <option value="In Production">Status: In Production</option>
+        <option value="Warranty">Status: Warranty</option>
+        <option value="Closed">Status: Closed</option>
+        <option value="Not Sold">Status: Not Sold</option>
+      </select>
+    </div>
+    <div class="save-row docbrand-row" style="margin-top:6px;">
+      <label for="docBrand" data-i18n="documentsFrom">Documents from</label>
+      <select id="docBrand">
+        <option value="standard">SiteBid</option>
+        <option value="alternate" data-i18n="brandAlternate">SiteBid — alternate format</option>
+      </select>
+    </div>
+    <p class="sub" id="docBrandNote" data-i18n="brandNote">Both choices print as SiteBid. Alternate only changes the layout.</p>
+    <div class="save-row" id="projectAreaRow" style="display:none;margin-top:6px;">
+      <button id="btnOpenProject" type="button" data-i18n="openProject">Open project area</button>
+    </div>
+    <div id="discoverySummarySlot"></div>
+    <section id="aboutBlock" class="about-block"></section>
+    <div class="app-version" id="appVersion">v006</div>
+  </details>
+</header>
+
+<nav class="cats" id="catNav" style="display:none;"></nav>
+<main id="mainArea"></main>
+
+<div class="summary-bar" id="summaryBar" style="display:none;">
+  <div class="summary-collapsed" id="summaryToggle">
+    <div><div class="grand-lbl" data-i18n="grandLbl">Project grand total</div><div class="grand" id="grandTotal">$0</div></div>
+    <div style="font-size:20px;color:var(--text-secondary);" id="summaryCaret">▲</div>
+  </div>
+  <div class="summary-expanded" id="summaryExpanded">
+    <div class="inner">
+      <div id="summaryRooms"></div>
+      <div class="sum-row"><span class="lbl" data-i18n="labor">Labor / project cost</span><span id="sumLabor">$0</span></div>
+      <div class="sum-row"><span class="lbl" data-i18n="materials">Material allowances</span><span id="sumMaterial">$0</span></div>
+      <div class="sum-row"><span class="lbl" data-i18n="subtotal">Subtotal</span><span id="sumSubtotal">$0</span></div>
+      <div class="discount-row">
+        <span class="lbl" data-i18n="discount">Discount</span>
+        <div class="discount-controls">
+          <select id="discountType" aria-label="Discount type">
+            <option value="percent">%</option>
+            <option value="flat">$</option>
+          </select>
+          <input type="text" id="discountValue" inputmode="decimal" placeholder="0" value="0" aria-label="Discount amount">
+        </div>
+      </div>
+      <div class="sum-row"><span class="lbl" data-i18n="discountAmount">Discount amount</span><span id="sumDiscount">-$0</span></div>
+      <div class="sum-row total"><span class="lbl" data-i18n="grand">Grand total</span><span id="sumGrand">$0</span></div>
+      <div class="draw-title draw-title-row"><span data-i18n="draws">Draw schedule</span> <button class="draw-edit" id="btnEditDraws" type="button" data-i18n="edit">Edit</button></div>
+      <div id="drawRowsBox"></div>
+      <div id="marginDashboard" style="display:none;">
+        <div class="draw-title" data-i18n="margins">Internal margins — hidden on client documents</div>
+        <div class="sum-row"><span class="lbl" data-i18n="subCost">Total sub cost</span><span id="sumSubCost">$0</span></div>
+        <div class="discount-row"><span class="lbl" data-i18n="commission">Commission (% of labor)</span>
+          <div class="discount-controls"><input type="text" id="commissionValue" inputmode="decimal" placeholder="10" value="10" aria-label="Commission percent"><span class="pct-sign">%</span></div></div>
+        <div class="commission-note" id="commissionNote"></div>
+        <div class="sum-row"><span class="lbl" data-i18n="commissionAmt">Commission amount</span><span id="sumCommission">$0</span></div>
+        <div class="discount-row"><span class="lbl" data-i18n="profit">Profit margin</span>
+          <div class="discount-controls"><button class="pm-step" id="profitDown" type="button" aria-label="Lower margin">−</button><input type="text" id="profitValue" inputmode="decimal" placeholder="40" value="40" aria-label="Profit margin percent"><span class="pct-sign">%</span><button class="pm-step" id="profitUp" type="button" aria-label="Raise margin">+</button></div></div>
+        <div class="commission-note" id="profitNote"></div>
+        <div class="sum-row total"><span class="lbl" data-i18n="netProfit">Net profit</span><span id="sumProfit">$0</span></div>
+        <label class="doc-lang"><span data-i18n="docLang">Document language</span><select data-doclang="internal-quote" aria-label="Document language"><option value="en">English</option><option value="es">Español</option></select></label>
+        <button class="print-btn internal-print" id="btnPrintInternalQuote" type="button" data-i18n="pdfInternal">Internal quote breakdown (PDF)</button>
+      </div>
+      <label class="room-price-toggle"><input type="checkbox" id="showRoomPrices"> <span data-i18n="showRooms">Show each room price on the client proposal</span></label>
+      <label class="doc-lang"><span data-i18n="docLang">Document language</span><select data-doclang="proposal" aria-label="Document language"><option value="en">English</option><option value="es">Español</option></select></label>
+      <button class="print-btn" id="btnPrint" type="button" data-i18n="pdfProposal">Generate proposal (PDF)</button>
+      <label class="doc-lang"><span data-i18n="docLang">Document language</span><select data-doclang="proposal-alt" aria-label="Document language"><option value="en">English</option><option value="es">Español</option></select></label>
+      <button class="print-btn alt-btn" id="btnPrintAlt" type="button" data-i18n="pdfProposalAlt">Proposal — alternate format (PDF)</button>
+      <label class="doc-lang"><span data-i18n="docLang">Document language</span><select data-doclang="scope" aria-label="Document language"><option value="en">English</option><option value="es">Español</option></select></label>
+      <button class="print-btn" id="btnPrintSOW" type="button" data-i18n="pdfScope">Scope of work (no prices)</button>
+      <label class="doc-lang"><span data-i18n="docLang">Document language</span><select data-doclang="qb" aria-label="Document language"><option value="en">English</option><option value="es">Español</option></select></label>
+      <button class="print-btn qb-est-btn" id="btnQbEstimate" type="button" data-i18n="pdfQb">QuickBooks estimate (copy and paste)</button>
+    </div>
+  </div>
+</div>
+</div>
+<div id="printRoot"></div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
