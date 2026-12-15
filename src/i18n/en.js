@@ -209,7 +209,20 @@ export const ui = {
   "openJob": "Open job",
   "quoting": "Quoting and not sold",
   "soldProjects": "Sold projects",
-  "company.license": "Certified General Contractor Lic. # SB-0000142 (demo)"
+  "company.license": "Certified General Contractor Lic. # SB-0000142 (demo)",
+  "install.button": "Install app",
+  "ios.button": "Add to Home Screen",
+  "ios.title": "Add SiteBid to your Home Screen",
+  "ios.step1": "Tap the Share button in Safari.",
+  "ios.step2": "Then tap Add to Home Screen.",
+  "ios.step3": "Tap Add.",
+  "ios.close": "Close",
+  "share.button": "Share",
+  "share.title": "SiteBid estimate: {name}",
+  "copied": "Copied",
+  "share.copyFail": "Could not copy. Select the total and copy it yourself.",
+  "addRoom": "+ Add room",
+  "noRoomsYet": "No rooms yet — tap \"+ Add room\" above."
 };
 
 export const phrases = {

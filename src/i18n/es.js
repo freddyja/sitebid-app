@@ -209,7 +209,20 @@ export const ui = {
   "openJob": "Abrir trabajo",
   "quoting": "En cotización y no vendidos",
   "soldProjects": "Proyectos vendidos",
-  "company.license": "Contratista general certificado, Lic. n.º SB-0000142 (demostración)"
+  "company.license": "Contratista general certificado, Lic. n.º SB-0000142 (demostración)",
+  "install.button": "Instalar aplicación",
+  "ios.button": "Agregar a inicio",
+  "ios.title": "Agregue SiteBid a la pantalla de inicio",
+  "ios.step1": "Toque el botón Compartir en Safari.",
+  "ios.step2": "Luego toque Agregar a inicio.",
+  "ios.step3": "Toque Agregar.",
+  "ios.close": "Cerrar",
+  "share.button": "Compartir",
+  "share.title": "Estimado SiteBid: {name}",
+  "copied": "Copiado",
+  "share.copyFail": "No se pudo copiar. Seleccione el total y cópielo usted.",
+  "addRoom": "+ Agregar ambiente",
+  "noRoomsYet": "Aún no hay ambientes. Toque \"+ Agregar ambiente\" arriba."
 };
 
 export const phrases = {

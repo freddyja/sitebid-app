@@ -22,4 +22,6 @@ The Vite `base` is `./`, so the built HTML points at `./assets/…`, `./manifest
 
 Serve the folder as `/sitebid/` with a trailing slash (or as `/sitebid/index.html`). Company details live in `src/company.js`.
 
-The version shown in About is **v006 · build** plus the short commit id from `dist/version.json`. English is the default. **Settings: Language** switches the app to Español and stores the choice on this device. Each PDF and the QuickBooks export has its own English / Español control, which starts in English and does not change the app language.
+The version shown in About is **v007 · build** plus the short commit id from `dist/version.json`. The build date is the calendar day in America/New_York. English is the default. **Settings: Language** switches the app to Español and stores the choice on this device. Each PDF and the QuickBooks export has its own English / Español control, which starts in English and does not change the app language.
+
+**Share** on the estimate sends the job name, the grand total, and `https://computingmadeeasy.org/sitebid/`. It does not include internal margins. **Install app** appears in Chrome after the browser offers to install. **Add to Home Screen** appears in Safari on iPhone and iPad and explains the Share, then Add to Home Screen, steps.

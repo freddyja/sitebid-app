@@ -6,6 +6,7 @@ import * as P from './pricing.js';
 import { storageSet, storageGet, storageDelete, safeGet as storageSafeGet, keepMarginOn as storageKeepMargin, writeKeepMargin, decodeStored } from './storage.js';
 import { fillCompanyChrome, applyContrast, storedContrast, injectPdfTheme } from './chrome.js';
 import { t, phrase, withDocLang, docLangSelect, bindDocLang, selectedDocLang, applyDom, initLang, setLang, onLangChange, getLang } from './i18n/index.js';
+import { buildShare, deliverShare } from './pwa-actions.js';
 import { formatUsd } from './pricing.js';
 
 /* =================================================================
@@ -602,13 +603,13 @@ function renderNav(){
   state.projectRooms.forEach(inst=>{
     const btn=document.createElement('button');
     btn.className='catbtn'+(inst.instanceId===state.activeInstanceId?' active':'');
-    btn.textContent = inst.label;
+    btn.textContent = showRoom(inst.label);
     if(roomTotalFor(inst).grand>0){ const dot=document.createElement('span'); dot.className='dot'; btn.appendChild(dot); }
     btn.onclick=()=>{ state.activeInstanceId=inst.instanceId; renderAll(); };
     nav.appendChild(btn);
   });
   const addBtn = document.createElement('button');
-  addBtn.className='addroom'; addBtn.textContent='+ Add room';
+  addBtn.className='addroom'; addBtn.textContent=t('addRoom');
   addBtn.onclick = addRoomFlow;
   nav.appendChild(addBtn);
 }
@@ -617,7 +618,7 @@ function renderReviewMain(){
   const main = document.getElementById('mainArea');
   main.innerHTML="";
   const inst = findInstance(state.activeInstanceId);
-  if(!inst){ main.innerHTML = '<p style="color:var(--ink-dim);">No rooms yet — tap "+ Add room" above.</p>'; return; }
+  if(!inst){ main.innerHTML = '<p style="color:var(--ink-dim);">'+t('noRoomsYet')+'</p>'; return; }
   const room = CATALOG[inst.baseType];
   const internal = state.mode==='internal';
 
@@ -3712,6 +3713,21 @@ document.getElementById('summaryToggle').onclick=()=>{
   document.getElementById('summaryExpanded').classList.toggle('open', summaryOpen);
   document.getElementById('summaryCaret').textContent = summaryOpen?'▼':'▲';
 };
+document.getElementById('btnShare').addEventListener('click', async (event)=>{
+  event.stopPropagation();
+  const name = (state.client.name || '').trim() || t('proj.untitled');
+  const payload = buildShare({
+    title: t('share.title').replaceAll('{name}', name),
+    total: fmt(projectTotals().grand),
+  });
+  const nav = navigator;
+  const outcome = await deliverShare(payload, {
+    share: typeof nav.share === 'function' ? (data) => nav.share(data) : null,
+    writeText: nav.clipboard && typeof nav.clipboard.writeText === 'function' ? (text) => nav.clipboard.writeText(text) : null,
+  });
+  if (outcome.result === 'copied') showToast(t('copied'));
+  else if (outcome.result === 'failed') showToast(t('share.copyFail'));
+});
 function buildProposalBodyHtml(brand){
   const totals = projectTotals();
   const c = state.client;

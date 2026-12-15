@@ -208,6 +208,63 @@ html[data-contrast="high"] .about-block { border-top: 2px solid #000; }
 .about-block h2 { margin: 0 0 6px; font-size: 15px; }
 .about-tag { font-weight: 700; }
 .header-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+[hidden] { display: none !important; }
+.share-btn {
+  background: var(--accent);
+  color: var(--on-accent);
+  border: 2px solid var(--accent);
+  border-radius: 999px;
+  font-weight: 750;
+  min-height: 48px;
+  min-width: 48px;
+  padding: 8px 16px;
+}
+html[data-contrast="high"] .share-btn {
+  background: #0B1A30;
+  color: #fff;
+  border: 2px solid #000;
+}
+.summary-collapsed { flex-wrap: wrap; gap: 8px; }
+.ios-guide {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  align-items: end;
+  justify-items: center;
+  padding: 16px;
+}
+.ios-guide-backdrop { position: absolute; inset: 0; background: rgba(17, 24, 39, 0.55); }
+.ios-guide-dialog {
+  position: relative;
+  width: min(420px, 100%);
+  max-height: min(80vh, 640px);
+  overflow: auto;
+  background: #fff;
+  color: #111827;
+  border: 2px solid var(--primary);
+  border-radius: 16px;
+  padding: 20px 16px 16px;
+}
+.ios-guide-dialog h2 { margin: 0 0 12px; font-size: 20px; }
+.ios-steps { margin: 0 0 16px; padding-left: 1.2em; display: grid; gap: 10px; font-size: 16px; line-height: 1.4; }
+.ios-share-icon { width: 28px; height: 28px; vertical-align: middle; margin-left: 6px; }
+#iosGuideClose {
+  width: 100%;
+  min-height: 48px;
+  background: var(--primary);
+  color: #fff;
+  border: 2px solid var(--primary);
+  border-radius: 10px;
+  font-weight: 750;
+}
+html[data-contrast="high"] .ios-guide-dialog { color: #000; border: 2px solid #000; background: #fff; }
+html[data-contrast="high"] .ios-guide-backdrop { background: rgba(0, 0, 0, 0.72); }
+html[data-contrast="high"] #iosGuideClose { background: #0B1A30; color: #fff; border: 2px solid #000; }
+html[data-contrast="high"] #toast { background: #000; color: #fff; border: 2px solid #000; }
+@media (max-width: 520px) {
+  .share-btn { flex: 1 1 8rem; }
+}
 .contrast-btn, .header-contrast {
   background: #fff;
   color: var(--primary);
