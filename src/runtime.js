@@ -1,16 +1,19 @@
 import { CATALOG } from './data/catalog.js';
-import { DISCOVERY_QUESTIONS, PROJECT_TYPES, LANDING_SECTIONS, PHONE_TILE_LIMIT, sectionRows } from './data/questions.js';
+import { DISCOVERY_QUESTIONS, PROJECT_TYPES, LANDING_SECTIONS, sectionRows } from './data/questions.js';
 import { loadedTypes } from './data/scopes/registry.js';
 import { WIZARDS } from './data/wizards.js';
-import { COMPANY, migrateBrand, contactSubHtml, wordmarkHtml } from './company.js';
+import { COMPANY, migrateBrand, contactSubHtml, wordmarkHtml, altInfoHtml, scheduleFootHtml, termsLineHtml, refreshCompany } from './company.js';
 import * as P from './pricing.js';
 import { storageSet, storageGet, storageDelete, safeGet as storageSafeGet, keepMarginOn as storageKeepMargin, writeKeepMargin, decodeStored } from './storage.js';
-import { fillCompanyChrome, applyContrast, storedContrast, injectPdfTheme } from './chrome.js';
+import { fillCompanyChrome, injectPdfTheme } from './chrome.js';
 import { t, phrase, withDocLang, docLangSelect, bindDocLang, selectedDocLang, applyDom, initLang, setLang, onLangChange, getLang } from './i18n/index.js';
 import { buildShare, deliverShare } from './pwa-actions.js';
-import { pricesLocked } from './signature.js';
+import { categoryForGroup, inferCategoryFromName } from './trades.js';
+import { tradeForItem, tradeForCustomLine } from './pitch.js';
+import { renderPitchScreen, resetPitchView, tradePrompt, tradeLabel } from './pitch-ui.js';
 import { dropBlanketFees } from './data/permit-overlap.js';
 import { formatUsd } from './pricing.js';
+import { duplicateAsDraft, screenForOpenedJob, modeForOpenedJob } from './history.js';
 
 /* =================================================================
    JOB STATUS LIFECYCLE
@@ -56,7 +59,7 @@ let state = {
   commissionPct: 10,
   client:{name:"",address:"",phone:"",email:"",date:"",consultant:""},
   mode:"client",
-  screen:"discovery", // jobs | discovery | landing | wizard | review | project
+  screen:"landing", // jobs | landing (price list) | landing-add | review | project. v013: discovery and wizard are gone.
   jobId:null,
   jobStatus:"Draft",
   discount:{type:'percent', value:0},
@@ -70,6 +73,8 @@ let state = {
   projectTab: 'schedule',
 };
 
+/** v013: translation alias for loops that already use a local named t (task or totals). */
+function tr(key){ return t(key); }
 function fmt(n){ return formatUsd(n); }
 function showName(value){ return phrase(value); }
 function showRoom(label){
@@ -85,129 +90,9 @@ function findItemById(baseType, id){
 }
 
 /* =================================================================
-   LANDING SCREEN
+   PRICE LIST (front screen)
 ================================================================= */
-function visibleDiscoverySteps(){
-  return DISCOVERY_QUESTIONS.filter(q=> !q.showIf || q.showIf(state.discoveryAnswers));
-}
-
-/* ---------- Questionnaire notes ---------- */
-const openNoteKeys = new Set();
-function noteBlock(noteKey, getVal, setVal){
-  const val = getVal() || '';
-  const open = openNoteKeys.has(noteKey) || !!val;
-  const box = document.createElement('div');
-  box.className = 'q-note';
-  if(!open){
-    const b = document.createElement('button');
-    b.className = 'q-note-add'; b.type = 'button'; b.textContent = t('addNote');
-    b.onclick = ()=>{ openNoteKeys.add(noteKey); const parent = box.parentNode; const fresh = noteBlock(noteKey, getVal, setVal); parent.replaceChild(fresh, box); fresh.querySelector('textarea').focus(); };
-    box.appendChild(b);
-    return box;
-  }
-  box.innerHTML = `<label class="q-note-label">${t('notes')}</label>`;
-  const ta = document.createElement('textarea');
-  ta.className = 'q-note-input'; ta.rows = 3; ta.placeholder = t('notePh'); ta.value = val;
-  ta.addEventListener('input', (e)=> setVal(e.target.value));
-  box.appendChild(ta);
-  return box;
-}
-function questionNotesOpen(noteKey, getVal){ return openNoteKeys.has(noteKey) || !!(getVal()||'').trim(); }
-
-function renderDiscovery(){
-  document.getElementById('catNav').style.display='none';
-  document.getElementById('summaryBar').style.display='none';
-  const main = document.getElementById('mainArea');
-  main.innerHTML = "";
-
-  const steps = visibleDiscoverySteps();
-  const stepIdx = Math.min(state.discoveryStep, steps.length-1);
-  const step = steps[stepIdx];
-
-  const wrap = document.createElement('div');
-  wrap.innerHTML = `
-    <div class="wiz-progress">${t('questionOf')} ${stepIdx+1} ${t('of')} ${steps.length}</div>
-    <div class="wiz-room">${t('skipHint')}</div>
-    <div class="wiz-prompt">${showName(step.prompt)}</div>
-  `;
-  main.appendChild(wrap);
-
-  if(step.type === 'choice'){
-    const optWrap = document.createElement('div');
-    optWrap.className = 'wiz-options';
-    const chosen = state.discoveryAnswers[step.key];
-    step.options.forEach((label, oi)=>{
-      const b = document.createElement('button');
-      b.className = 'wiz-option' + (chosen===oi ? ' selected':'');
-      b.textContent = showName(label);
-      b.onclick = ()=>{
-        if(state._advancing) return;
-        state._advancing = true;
-        state.discoveryAnswers[step.key]=oi;
-        renderDiscovery();
-        if(questionNotesOpen('d::'+step.key, ()=> (state.discoveryNotes||{})[step.key])){ state._advancing = false; return; }
-        setTimeout(()=>{ state._advancing = false; discoveryNext(); }, 160);
-      };
-      optWrap.appendChild(b);
-    });
-    main.appendChild(optWrap);
-  } else if(step.type === 'text'){
-    const input = document.createElement('input');
-    input.className = 'wiz-text-input';
-    input.type = 'text';
-    input.placeholder = showName(step.placeholder || '');
-    input.value = state.discoveryAnswers[step.key] || '';
-    input.addEventListener('input', (e)=>{ state.discoveryAnswers[step.key] = e.target.value; });
-    main.appendChild(input);
-  } else if(step.type === 'client-text'){
-    const input = document.createElement('input');
-    input.className = 'wiz-text-input';
-    input.type = 'text';
-    input.placeholder = showName(step.placeholder || '');
-    input.value = state.client[step.field] || '';
-    input.addEventListener('input', (e)=>{
-      state.client[step.field] = e.target.value;
-      hydrateClientFields();
-      renderClientPreview();
-    });
-    main.appendChild(input);
-  }
-  if(!state.discoveryNotes) state.discoveryNotes = {};
-  main.appendChild(noteBlock('d::'+step.key, ()=> state.discoveryNotes[step.key], (v)=>{ if(v.trim()) state.discoveryNotes[step.key]=v; else delete state.discoveryNotes[step.key]; }));
-
-  const navRow = document.createElement('div');
-  navRow.className = 'wiz-nav';
-  const backBtn = document.createElement('button'); backBtn.className='wiz-back'; backBtn.textContent=t('back');
-  const nextBtn = document.createElement('button'); nextBtn.className='wiz-next';
-  const isLast = stepIdx === steps.length-1;
-  nextBtn.textContent = isLast ? t('continueScope') : t('next');
-  backBtn.onclick = ()=> discoveryBack();
-  nextBtn.onclick = ()=> discoveryNext();
-  navRow.appendChild(backBtn); navRow.appendChild(nextBtn);
-  main.appendChild(navRow);
-
-  const skipRow = document.createElement('div');
-  skipRow.className = 'wiz-skip';
-  skipRow.innerHTML = `<button id="discoverySkip" class="btn-primary">${t('pickRooms')}</button>`;
-  main.appendChild(skipRow);
-  document.getElementById('discoverySkip').onclick = ()=>{
-    state.screen = state.projectRooms.length>0 ? 'review' : 'landing';
-    renderAll();
-  };
-}
-
-function discoveryBack(){
-  if(state.discoveryStep>0){ state.discoveryStep--; renderAll(); return; }
-  state.screen = state.projectRooms.length>0 ? 'review' : 'jobs';
-  renderAll();
-}
-function discoveryNext(){
-  const steps = visibleDiscoverySteps();
-  if(state.discoveryStep < steps.length-1){ state.discoveryStep++; renderAll(); return; }
-  state.screen = state.projectRooms.length>0 ? 'review' : 'landing';
-  renderAll();
-}
-
+/* v013: the guided questions are gone. Old jobs keep their saved answers, shown read-only in Project details and on documents. */
 function discoveryAnswerValue(q){
   if(q.type === 'client-text') return state.client[q.field] || '';
   return state.discoveryAnswers[q.key];
@@ -228,320 +113,115 @@ function discoverySummaryHtml(){
     return `<div class="discovery-summary-row"><span class="dq">${q.prompt}</span><span class="da">${escapeHtml(label)}${noteHtml}</span></div>`;
   }).join('');
   return `<div class="discovery-summary">${rows}</div>
-    <button class="discovery-edit-btn" id="editDiscoveryBtn">Edit client discovery answers</button>`;
+`;
 }
 
+/* v013: the front screen is the price list. Each section is one full dropdown that shows every room type;
+   one tap adds that room and opens its full price list. No guided questions, nothing required. */
+const pickMemory = new Map();
+function pickSectionOpen(key, isFirst){ return pickMemory.has(key) ? pickMemory.get(key) : isFirst; }
 function renderLanding(){
-  document.getElementById('catNav').style.display='none';
+  document.getElementById('catNav').style.display = state.projectRooms.length ? 'flex' : 'none';
+  if(state.projectRooms.length) renderNav(); 
   document.getElementById('summaryBar').style.display='none';
   const main = document.getElementById('mainArea');
   main.innerHTML = "";
   const byKey = Object.fromEntries(PROJECT_TYPES.map(pt=> [pt.key, pt]));
+  const appending = state.screen === 'landing-add' || state.projectRooms.length>0;
 
   const head = document.createElement('div');
   head.className = 'landing-head';
-  head.innerHTML = `<h1>${t('landing.title')}</h1><p>${t('landing.intro')}</p>`;
+  head.innerHTML = `<h1>${t(appending ? 'pick.addTitle' : 'pick.title')}</h1><p>${t('pick.intro')}</p>`;
   main.appendChild(head);
 
+  let first = true;
   LANDING_SECTIONS.forEach(section=>{
     const rows = sectionRows(section).map(row => ({ ...row, keys: loadedTypes(row.types) })).filter(row => row.keys.length);
     if(!rows.length) return;
+    const count = rows.reduce((n,row)=> n + row.keys.filter(k=> byKey[k]).length, 0);
+    const open = pickSectionOpen(section.key, first);
+    first = false;
     const block = document.createElement('section');
-    block.className = 'landing-section';
-    const headingId = 'landing-'+section.key;
-    block.innerHTML = `<h2 id="${headingId}">${t('landing.'+section.key)}</h2>`;
+    block.className = 'pick-section landing-section' + (open ? ' is-open' : '');
+    const headId = 'pickHead-'+section.key, bodyId = 'pickBody-'+section.key;
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'pick-head'; btn.id = headId;
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    btn.setAttribute('aria-controls', bodyId);
+    btn.innerHTML = `<span class="pick-name">${t('landing.'+section.key)}</span><span class="pick-right"><span class="pick-count">${count}</span> <span class="caret" aria-hidden="true">▾</span></span>`;
+    const body = document.createElement('div');
+    body.className = 'pick-body'; body.id = bodyId; body.setAttribute('role','region'); body.setAttribute('aria-labelledby', headId);
+    body.hidden = !open;
+    btn.addEventListener('click', ()=>{
+      const now = btn.getAttribute('aria-expanded') !== 'true';
+      btn.setAttribute('aria-expanded', now ? 'true' : 'false');
+      body.hidden = !now; block.classList.toggle('is-open', now);
+      pickMemory.set(section.key, now);
+    });
     rows.forEach(row=>{
-      const keys = row.keys;
       const wrap = document.createElement('div');
-      wrap.className = 'landing-row' + (keys.length > PHONE_TILE_LIMIT ? ' has-more' : '');
+      wrap.className = 'landing-row';
       if(row.key){
         const sub = document.createElement('h3');
-        sub.id = headingId+'-'+row.key;
         sub.textContent = t('landing.'+section.key+'.'+row.key);
         wrap.appendChild(sub);
       }
       const grid = document.createElement('div');
-      grid.className = 'type-grid' + (keys.length === 1 ? ' cols-1' : '');
-      keys.forEach(key=>{
-      const pt = byKey[key];
-      if(!pt) return;
-      const selected = !!state.landingSelection[pt.key];
-      const count = state.landingSelection[pt.key] || 1;
-      const name = showName(pt.name);
-      const card = document.createElement('div');
-      card.className = 'type-card' + (selected ? ' selected' : '');
-      const badge = pt.key === 'drywall' ? `<span class="type-new">${t('landing.new')}</span>` : '';
-      card.innerHTML = `<button type="button" class="type-pick" aria-pressed="${selected ? 'true' : 'false'}"><span class="tname">${name}</span>${badge}</button>`
-        + (pt.countable ? `<div class="counter countable"><button type="button" class="dec" aria-label="${t('landing.fewer')} ${name}">–</button><span>${count}</span><button type="button" class="inc" aria-label="${t('landing.more')} ${name}">+</button></div>` : '');
-      card.querySelector('.type-pick').onclick = ()=>{
-        if(state.landingSelection[pt.key]) delete state.landingSelection[pt.key];
-        else state.landingSelection[pt.key] = 1;
-        renderLanding();
-      };
-      const dec = card.querySelector('.dec'), inc = card.querySelector('.inc');
-      if(dec) dec.onclick = ()=>{ if(!state.landingSelection[pt.key]) return; state.landingSelection[pt.key]=Math.max(1, state.landingSelection[pt.key]-1); renderLanding(); };
-      if(inc) inc.onclick = ()=>{ if(!state.landingSelection[pt.key]) return; const cap = pt.max || 99; state.landingSelection[pt.key]=Math.min(cap, state.landingSelection[pt.key]+1); renderLanding(); };
+      grid.className = 'type-grid' + (row.keys.length === 1 ? ' cols-1' : '');
+      row.keys.forEach(key=>{
+        const pt = byKey[key];
+        if(!pt) return;
+        const name = showName(pt.name);
+        const card = document.createElement('div');
+        card.className = 'type-card';
+        const badge = pt.key === 'drywall' ? `<span class="type-new">${t('landing.new')}</span>` : '';
+        card.innerHTML = `<button type="button" class="type-pick" data-type="${pt.key}"><span class="tname">${name}</span>${badge}<span class="pick-add" aria-hidden="true">+ ${t('pick.add')}</span></button>`;
+        card.querySelector('.type-pick').setAttribute('aria-label', t('pick.add') + ' ' + name);
+        card.querySelector('.type-pick').onclick = ()=> addRoomOfType(pt.key);
         grid.appendChild(card);
       });
       wrap.appendChild(grid);
-      if(keys.length > PHONE_TILE_LIMIT){
-        const more = document.createElement('button');
-        more.type = 'button';
-        more.className = 'show-all';
-        more.textContent = t('landing.showAll');
-        more.setAttribute('aria-expanded', 'false');
-        wrap.appendChild(more);
-        more.onclick = ()=>{
-          const open = wrap.classList.toggle('is-open');
-          more.textContent = open ? t('landing.showLess') : t('landing.showAll');
-          more.setAttribute('aria-expanded', open ? 'true' : 'false');
-        };
-      }
-      block.appendChild(wrap);
+      body.appendChild(wrap);
     });
+    block.appendChild(btn);
+    block.appendChild(body);
     main.appendChild(block);
   });
-
-  const actions = document.createElement('div');
-  actions.className = 'landing-actions';
-  const hasSelection = Object.keys(state.landingSelection).length>0;
-  actions.innerHTML = `
-    <button class="btn-primary" id="btnStartWizard" ${hasSelection?'':'disabled'}>${t('landing.start')}</button>
-    <button class="btn-secondary" id="btnSkipToList" ${hasSelection?'':'disabled'}>${t('landing.skip')}</button>
-  `;
-  main.appendChild(actions);
-  if(hasSelection){
-    document.getElementById('btnStartWizard').onclick = ()=> beginProject(true);
-    document.getElementById('btnSkipToList').onclick = ()=> beginProject(false);
+  if(appending){
+    const back = document.createElement('div');
+    back.className = 'landing-actions';
+    back.innerHTML = `<button class="btn-secondary" id="btnPickBack" type="button">${t('pick.back')}</button>`;
+    main.appendChild(back);
+    back.querySelector('#btnPickBack').onclick = ()=>{ state.screen='review'; renderAll(); };
   }
 }
 
-function buildInstancesFromSelection(){
-  const instances = [];
-  PROJECT_TYPES.forEach(pt=>{
-    const count = state.landingSelection[pt.key];
-    if(!count) return;
-    for(let i=1;i<=count;i++){
-      const label = count>1 ? `${pt.name} #${i}` : pt.name;
-      const instanceId = pt.key + '-' + i + '-' + Math.random().toString(36).slice(2,7);
-      instances.push({ instanceId, baseType:pt.key, label, qty:{}, priceOverride:{}, subOverride:{}, itemNotes:{}, itemInternalNotes:{}, custom:[] });
-    }
-  });
-  return instances;
+function newRoomInstance(key){
+  const pt = PROJECT_TYPES.find(p=> p.key===key);
+  const same = state.projectRooms.filter(r=> r.baseType===key).length;
+  const label = same>0 ? `${pt.name} #${same+1}` : pt.name;
+  const instanceId = key + '-' + (same+1) + '-' + Math.random().toString(36).slice(2,7);
+  return { instanceId, baseType:key, label, qty:{}, priceOverride:{}, subOverride:{}, itemNotes:{}, itemInternalNotes:{}, custom:[] };
 }
-
-function beginProject(useWizard){
-  const instances = buildInstancesFromSelection();
-  const appending = state.screen === 'landing-add';
-  if(appending){ state.projectRooms = state.projectRooms.concat(instances); }
-  else{ state.projectRooms = instances.slice(); } // separate copy: the engineering room below is added to both lists
-
-  // Ask permits/engineering once for the whole project (not per room) unless
-  // the person explicitly picked "Engineering Only" already, or this is an add-on.
-  const customOnlySelection = Object.keys(state.landingSelection).every(key=> (CATALOG[key]||{}).customOnly);
-  if(useWizard && !appending && !state.landingSelection['engineering'] && !customOnlySelection){
-    const engInst = { instanceId:'engineering-auto', baseType:'engineering', label:'Engineering & Permitting', qty:{}, priceOverride:{}, subOverride:{}, itemNotes:{}, itemInternalNotes:{}, custom:[] };
-    state.projectRooms.unshift(engInst);
-    instances.unshift(engInst);
-  }
-
-  if(!useWizard || instances.every(i=>WIZARDS[i.baseType].length===0)){
-    state.screen='review';
-    state.activeInstanceId = instances[0] ? instances[0].instanceId : (state.projectRooms[0] ? state.projectRooms[0].instanceId : null);
-    renderAll();
-    return;
-  }
-  state.wiz = { queue: instances.map(i=>i.instanceId), queueIndex:0, stepIndex:0, answers:{} };
-  // skip straight through instances whose baseType has no wizard steps
-  while(state.wiz.queueIndex < state.wiz.queue.length){
-    const inst = findInstance(state.wiz.queue[state.wiz.queueIndex]);
-    if(WIZARDS[inst.baseType].length>0) break;
-    state.wiz.queueIndex++;
-  }
-  if(state.wiz.queueIndex >= state.wiz.queue.length){
-    state.screen='review'; state.activeInstanceId = instances[0].instanceId; renderAll(); return;
-  }
-  state.screen='wizard';
+/** One tap: add the room and open its full price list. */
+function addRoomOfType(key){
+  const inst = newRoomInstance(key);
+  if(state.mode==='pitch') state.mode = 'client'; // v014: a new room opens its price list
+  syncModeButtons();
+  state.projectRooms = state.projectRooms.concat([inst]);
+  state.activeInstanceId = inst.instanceId;
+  state.landingSelection = {};
+  state.screen = 'review';
   renderAll();
+  window.scrollTo(0, 0);
 }
 
-/* =================================================================
-   WIZARD SCREEN
-================================================================= */
-function visibleSteps(baseType, answers){
-  return WIZARDS[baseType].filter(s=> !s.showIf || s.showIf(answers));
+/** A room with no quantities and no custom lines can be removed. */
+function canRemoveRoom(inst){
+  if(!inst) return false;
+  const anyQty = Object.values(inst.qty||{}).some(v=> (v||0)>0);
+  return !anyQty && !(inst.custom||[]).length;
 }
-
-function renderWizard(){
-  document.getElementById('catNav').style.display='none';
-  document.getElementById('summaryBar').style.display='none';
-  const main = document.getElementById('mainArea');
-  main.innerHTML = "";
-
-  const instanceId = state.wiz.queue[state.wiz.queueIndex];
-  const inst = findInstance(instanceId);
-  const steps = visibleSteps(inst.baseType, state.wiz.answers);
-  const stepIdx = Math.min(state.wiz.stepIndex, steps.length-1);
-  const step = steps[stepIdx];
-
-  const overallRoomNum = state.wiz.queueIndex+1, overallRoomTotal = state.wiz.queue.length;
-
-  const wrap = document.createElement('div');
-  wrap.innerHTML = `
-    <div class="wiz-progress">${t('questionOf')} ${stepIdx+1} ${t('of')} ${steps.length}</div>
-    <div class="wiz-room">${showRoom(inst.label)} ${overallRoomTotal>1?`— ${t('wiz.roomOf').replaceAll('{n}', overallRoomNum).replaceAll('{m}', overallRoomTotal)}`:''}</div>
-    <div class="wiz-prompt">${showName(step.prompt)}</div>
-  `;
-  main.appendChild(wrap);
-
-  if(step.type === 'choice'){
-    const optWrap = document.createElement('div');
-    optWrap.className = 'wiz-options';
-    const chosen = state.wiz.answers[step.key];
-    step.options.forEach((opt, oi)=>{
-      const b = document.createElement('button');
-      b.className = 'wiz-option' + (chosen===oi ? ' selected':'');
-      b.textContent = showName(opt.label);
-      b.onclick = ()=>{
-        if(state._advancing) return;
-        state._advancing = true;
-        state.wiz.answers[step.key]=oi;
-        renderWizard();
-        if(questionNotesOpen('w::'+inst.instanceId+'::'+step.key, ()=> (inst.wizardNotes||{})[step.key])){ state._advancing = false; return; }
-        setTimeout(()=>{ state._advancing = false; wizardNext(); }, 160);
-      };
-      optWrap.appendChild(b);
-    });
-    main.appendChild(optWrap);
-  } else if(step.type === 'tally'){
-    if(!state.wiz.answers[step.key]) state.wiz.answers[step.key] = {};
-    const tallyAns = state.wiz.answers[step.key];
-    step.rows.forEach(row=>{
-      const r = document.createElement('div');
-      r.className = 'wiz-tally-row';
-      const val = tallyAns[row.id]||0;
-      r.innerHTML = `<div><div class="tname">${showName(row.label)}</div><span class="tunit">${showName(row.unit)}</span></div>
-        <div class="wiz-qty"><button class="dec">–</button><input class="wiz-qty-input" inputmode="decimal" value="${val}"><button class="inc">+</button></div>`;
-      const input = r.querySelector('.wiz-qty-input');
-      r.querySelector('.dec').onclick = ()=>{ tallyAns[row.id]=Math.max(0,(tallyAns[row.id]||0)-1); renderWizard(); };
-      r.querySelector('.inc').onclick = ()=>{ tallyAns[row.id]=(tallyAns[row.id]||0)+1; renderWizard(); };
-      input.addEventListener('change', (e)=>{
-        const v = parseFloat(e.target.value.replace(/[^0-9.]/g,''))||0;
-        tallyAns[row.id] = Math.max(0, v);
-        renderWizard();
-      });
-      main.appendChild(r);
-    });
-  }
-  if(!inst.wizardNotes) inst.wizardNotes = {};
-  main.appendChild(noteBlock('w::'+inst.instanceId+'::'+step.key, ()=> inst.wizardNotes[step.key], (v)=>{ if(v.trim()) inst.wizardNotes[step.key]=v; else delete inst.wizardNotes[step.key]; }));
-
-  const navRow = document.createElement('div');
-  navRow.className = 'wiz-nav';
-  const backBtn = document.createElement('button'); backBtn.className='wiz-back'; backBtn.textContent=t('back');
-  const nextBtn = document.createElement('button'); nextBtn.className='wiz-next';
-  const isLastStepOfLastRoom = (stepIdx === steps.length-1) && (state.wiz.queueIndex === state.wiz.queue.length-1);
-  nextBtn.textContent = isLastStepOfLastRoom ? t('seePricing') : t('next');
-  backBtn.onclick = ()=> wizardBack();
-  nextBtn.onclick = ()=> wizardNext();
-  navRow.appendChild(backBtn); navRow.appendChild(nextBtn);
-  main.appendChild(navRow);
-
-  const skipRow = document.createElement('div');
-  skipRow.className = 'wiz-skip';
-  skipRow.innerHTML = `<button id="wizSkipRoom">${t('wiz.skipRoom').replaceAll('{name}', showRoom(inst.label))} →</button>`;
-  main.appendChild(skipRow);
-  document.getElementById('wizSkipRoom').onclick = ()=> finishInstanceWizard();
-}
-
-function wizardBack(){
-  if(state.wiz.stepIndex>0){ state.wiz.stepIndex--; renderAll(); return; }
-  if(state.wiz.queueIndex>0){
-    state.wiz.queueIndex--;
-    const prevInst = findInstance(state.wiz.queue[state.wiz.queueIndex]);
-    state.wiz.answers = Object.assign({}, prevInst.wizardAnswers || {});
-    state.wiz.stepIndex = Math.max(0, visibleSteps(prevInst.baseType, {}).length-1);
-    renderAll(); return;
-  }
-  // first step of first room — go back to landing (or review, if this was an "add room" flow)
-  const cameFromAdd = state.projectRooms.length > state.wiz.queue.length;
-  state.screen = cameFromAdd ? 'review' : 'landing';
-  if(cameFromAdd) state.activeInstanceId = state.projectRooms[0].instanceId;
-  renderAll();
-}
-
-function wizardNext(){
-  const instanceId = state.wiz.queue[state.wiz.queueIndex];
-  const inst = findInstance(instanceId);
-  const steps = visibleSteps(inst.baseType, state.wiz.answers);
-  if(state.wiz.stepIndex < steps.length-1){ state.wiz.stepIndex++; renderAll(); return; }
-  finishInstanceWizard();
-}
-
-function wizardDelta(baseType, answers){
-  const delta = {};
-  visibleSteps(baseType, answers).forEach(step=>{
-    if(step.type==='choice'){
-      const oi = answers[step.key];
-      if(oi===undefined) return;
-      const opt = step.options[oi];
-      const effects = typeof opt.effects === 'function' ? opt.effects(answers) : opt.effects;
-      (effects||[]).forEach(eff=>{ delta[eff.id] = (delta[eff.id]||0) + eff.qty; });
-    } else if(step.type==='tally'){
-      const tallyAns = answers[step.key] || {};
-      Object.keys(tallyAns).forEach(id=>{ if(tallyAns[id]>0) delta[id] = (delta[id]||0) + tallyAns[id]; });
-    }
-  });
-  return delta;
-}
-function applyAnswersToInstance(inst, answers){
-  const prev = inst.wizardApplied || {};
-  Object.entries(prev).forEach(([id,q])=>{
-    const k = inst.instanceId+"::"+id;
-    const next = (inst.qty[k]||0) - q;
-    if(next>0) inst.qty[k] = next; else delete inst.qty[k];
-  });
-  const delta = wizardDelta(inst.baseType, answers);
-  Object.entries(delta).forEach(([id,q])=>{
-    const k = inst.instanceId+"::"+id;
-    inst.qty[k] = (inst.qty[k]||0) + q;
-  });
-  inst.wizardApplied = delta;
-  inst.wizardAnswers = Object.assign({}, answers);
-  dropBlanketFees(state);
-}
-
-function finishInstanceWizard(){
-  const instanceId = state.wiz.queue[state.wiz.queueIndex];
-  const inst = findInstance(instanceId);
-  applyAnswersToInstance(inst, state.wiz.answers);
-
-  let nextIdx = state.wiz.queueIndex+1;
-  while(nextIdx < state.wiz.queue.length && WIZARDS[findInstance(state.wiz.queue[nextIdx]).baseType].length===0){
-    nextIdx++;
-  }
-  if(nextIdx >= state.wiz.queue.length){
-    state.screen='review';
-    state.activeInstanceId = instanceId;
-    renderAll();
-    return;
-  }
-  state.wiz.queueIndex = nextIdx;
-  state.wiz.stepIndex = 0;
-  state.wiz.answers = {};
-  renderAll();
-}
-
-function redoWizardForInstance(instanceId){
-  const inst = findInstance(instanceId);
-  if(!confirm(`Redo the guided questions for ${inst.label}? This resets its quantities.`)) return;
-  inst.qty = {};
-  inst.wizardApplied = {};
-  state.wiz = { queue:[instanceId], queueIndex:0, stepIndex:0, answers:{} };
-  state.screen='wizard';
-  renderAll();
-}
-
 function addRoomFlow(){
   state.landingSelection = {};
   state.screen='landing-add';
@@ -667,7 +347,6 @@ function renderReviewMain(){
 
   const head=document.createElement('div');
   head.className='room-head';
-  const hasWizard = WIZARDS[inst.baseType] && WIZARDS[inst.baseType].length>0;
   head.innerHTML = `<div>
       <h1>${showRoom(inst.label)}</h1>
       <p>${showName(room.sub||"")}</p>
@@ -675,14 +354,21 @@ function renderReviewMain(){
     </div>
     <div style="display:flex;flex-direction:column;gap:6px;">
       <button class="redo-btn" id="renameBtn">${t('rename')}</button>
-      ${hasWizard ? `<button class="redo-btn" id="redoBtn">${t('redoQuestions')}</button>` : ''}
+      ${canRemoveRoom(inst) ? `<button class="redo-btn room-remove" id="removeRoomBtn">${t('room.remove')}</button>` : ''}
     </div>`;
   main.appendChild(head);
   document.getElementById('renameBtn').onclick = ()=>{
     const newName = prompt('Rename this room:', inst.label);
     if(newName && newName.trim()){ inst.label = newName.trim(); renderAll(); }
   };
-  if(hasWizard) document.getElementById('redoBtn').onclick = ()=> redoWizardForInstance(inst.instanceId);
+  const rmBtn = document.getElementById('removeRoomBtn');
+  if(rmBtn) rmBtn.onclick = ()=>{
+    if(!canRemoveRoom(inst)) return;
+    state.projectRooms = state.projectRooms.filter(r=> r.instanceId!==inst.instanceId);
+    state.activeInstanceId = state.projectRooms[0] ? state.projectRooms[0].instanceId : null;
+    state.screen = state.projectRooms.length ? 'review' : 'landing';
+    renderAll();
+  };
 
   const wNotes = inst.wizardNotes || {};
   const wKeys = Object.keys(wNotes).filter(k=> (wNotes[k]||'').trim());
@@ -710,24 +396,60 @@ function renderReviewMain(){
     main.appendChild(note);
   }
 
-  room.groups.forEach(g=>{
+  let groupIndex = -1;
+  room.groups.forEach(g=>{ groupIndex++;
     let groupCost = g.items.reduce((sum,it)=>{
       const k=inst.instanceId+"::"+it.id; const qty=inst.qty[k]||0;
       return sum + (qty>0?getEffectivePrice(inst, it, k, qty)*qty:0);
     },0);
     (inst.custom||[]).forEach((c,ci)=>{ if(customGroupName(inst,c)===g.name) groupCost += customPrice(c)*(inst.qty[inst.instanceId+"::custom::"+ci]||0); });
-    const sec=document.createElement('details'); sec.className='group'; sec.open=true;
-    const summary=document.createElement('summary');
-    summary.innerHTML = `<span>${showName(g.name)}</span><span class="right">${fmt(groupCost)} <span class="caret">▾</span></span>`;
-    sec.appendChild(summary);
-    g.items.forEach(it=> sec.appendChild(renderItemRow(inst, it, internal)));
-    (inst.custom||[]).forEach((c,ci)=>{ if(customGroupName(inst,c)===g.name) sec.appendChild(renderCustomRow(inst, ci, c, internal)); });
-    sec.appendChild(renderCustomAdd(inst, g.name, !room.customOnly));
+    // v012: real accordion. The header is a <button>; line items sit in a controlled panel.
+    const sec=document.createElement('section'); sec.className='group';
+    const secKey = groupSectionKey(inst, g.name);
+    const hasQty = groupHasQty(inst, g);
+    const open = sectionOpenState(secKey, groupIndex === 0, hasQty);
+    const headId = 'secHead' + (++sectionSeq);
+    const bodyId = 'secBody' + sectionSeq;
+    const head=document.createElement('button');
+    head.type='button'; head.className='group-head'; head.id=headId;
+    head.setAttribute('aria-expanded', open ? 'true' : 'false');
+    head.setAttribute('aria-controls', bodyId);
+    head.innerHTML = `<span class="group-name">${showName(g.name)}</span><span class="right"><span class="group-total">${fmt(groupCost)}</span> <span class="caret" aria-hidden="true">▾</span></span>`;
+    const body=document.createElement('div');
+    body.className='group-body'; body.id=bodyId; body.setAttribute('role','region'); body.setAttribute('aria-labelledby', headId);
+    body.hidden = !open;
+    sec.classList.toggle('is-open', open);
+    head.addEventListener('click', ()=>{
+      const nowOpen = head.getAttribute('aria-expanded') !== 'true';
+      head.setAttribute('aria-expanded', nowOpen ? 'true' : 'false');
+      body.hidden = !nowOpen;
+      sec.classList.toggle('is-open', nowOpen);
+      sectionMemory.set(secKey, nowOpen);
+    });
+    sec.appendChild(head);
+    g.items.forEach(it=> body.appendChild(renderItemRow(inst, it, internal, g.name)));
+    (inst.custom||[]).forEach((c,ci)=>{ if(customGroupName(inst,c)===g.name) body.appendChild(renderCustomRow(inst, ci, c, internal)); });
+    body.appendChild(renderCustomAdd(inst, g.name, !room.customOnly));
+    sec.appendChild(body);
     main.appendChild(sec);
   });
 }
 
-function renderItemRow(inst, it, internal){
+/* v012 accordion state: remembered per job for this session only. */
+const sectionMemory = new Map();
+let sectionSeq = 0;
+function groupSectionKey(inst, name){ return (state.jobId || 'new') + '|' + inst.instanceId + '|' + name; }
+function groupHasQty(inst, g){
+  const anyItem = g.items.some((it)=> (inst.qty[inst.instanceId + '::' + it.id] || 0) > 0);
+  const anyCustom = (inst.custom || []).some((c, ci)=> customGroupName(inst, c) === g.name && (inst.qty[inst.instanceId + '::custom::' + ci] || 0) > 0);
+  return anyItem || anyCustom;
+}
+function sectionOpenState(key, isFirst, hasQty){
+  if(sectionMemory.has(key)) return sectionMemory.get(key);
+  return isFirst || hasQty;
+}
+
+function renderItemRow(inst, it, internal, groupName){
   const k = inst.instanceId+"::"+it.id;
   const qty = inst.qty[k]||0;
   const price = getEffectivePrice(inst, it, k, qty);
@@ -746,22 +468,22 @@ function renderItemRow(inst, it, internal){
   let noteHtml = note ? `<span class="item-note">${escapeHtml(note)}</span>` : '';
   let internalNoteHtml = (internal && internalNote) ? `<span class="item-internal-note">🔒 ${escapeHtml(internalNote)}</span>` : '';
   nameCol.innerHTML = `<span class="name">${showName(it.name)}${it.material?' <span style="color:var(--gold);font-size:10px;">'+t('materialAllowance')+'</span>':''}${tierNote}</span><span class="unit">${showName(it.unit)}</span>${noteHtml}${internalNoteHtml}`;
+  if(!internal && qty>0) nameCol.appendChild(clientNoteButton(inst, k, it.name, tradeForItem(CATALOG, inst, it.id), note));
   row.appendChild(nameCol);
   if(internal){
     const priceInput=document.createElement('input'); priceInput.className='price-input'; priceInput.value=price; priceInput.inputMode='decimal';
-    priceInput.addEventListener('change',(e)=>{ if(pricesLocked(state)){ showToast(t('sign.locked')); return; } const typed = parseFloat(e.target.value.replace(/[^0-9.]/g,''))||0; inst.priceOverride[k] = it.material ? typed : Math.round(typed/grossFactor()*100)/100; renderAll(); });
+    priceInput.addEventListener('change',(e)=>{ const typed = parseFloat(e.target.value.replace(/[^0-9.]/g,''))||0; inst.priceOverride[k] = it.material ? typed : Math.round(typed/grossFactor()*100)/100; renderAll(); });
     row.appendChild(priceInput);
   }
   const qtyWrap=document.createElement('div'); qtyWrap.className='qty-wrap';
   const minus=document.createElement('button'); minus.textContent='–';
   const qtyInput=document.createElement('input'); qtyInput.value=qty; qtyInput.inputMode='decimal';
   const plus=document.createElement('button'); plus.textContent='+';
-  const blockEdit = ()=>{ if(pricesLocked(state)){ showToast(t('sign.locked')); return true; } return false; };
-  minus.onclick=()=>{ if(blockEdit()) return; inst.qty[k]=Math.max(0,(inst.qty[k]||0)-1); renderAll(); };
-  plus.onclick=()=>{ if(blockEdit()) return; inst.qty[k]=(inst.qty[k]||0)+1; renderAll(); };
-  qtyInput.addEventListener('change',(e)=>{ if(blockEdit()) return; inst.qty[k]=parseFloat(e.target.value.replace(/[^0-9.]/g,''))||0; renderAll(); });
+  minus.onclick=()=>{ inst.qty[k]=Math.max(0,(inst.qty[k]||0)-1); renderAll(); };
+  plus.onclick=()=>{ inst.qty[k]=(inst.qty[k]||0)+1; renderAll(); };
+  qtyInput.addEventListener('change',(e)=>{ inst.qty[k]=parseFloat(e.target.value.replace(/[^0-9.]/g,''))||0; renderAll(); });
   qtyWrap.appendChild(minus); qtyWrap.appendChild(qtyInput); qtyWrap.appendChild(plus);
-  const cam=document.createElement('button'); cam.type='button'; cam.className='photo-line'; cam.textContent=t('photo.line');
+  const cam=document.createElement('button'); cam.type='button'; cam.className='photo-line'; cam.setAttribute('aria-label', t('photo.line')); cam.title=t('photo.line'); cam.innerHTML='<svg class="cam-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M9 4 7.2 6H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-3.2L15 4H9Zm3 5.2a4.3 4.3 0 1 1 0 8.6 4.3 4.3 0 0 1 0-8.6Zm0 2a2.3 2.3 0 1 0 0 4.6 2.3 2.3 0 0 0 0-4.6Z"/></svg>';
   cam.onclick=()=>{ if(window.__sitebidAddPhoto) window.__sitebidAddPhoto(state.jobId || 'draft', k); };
   qtyWrap.appendChild(cam);
   row.appendChild(qtyWrap);
@@ -850,8 +572,9 @@ function renderCustomRow(inst, ci, c, internal){
   const internalNote = (inst.itemInternalNotes && inst.itemInternalNotes[k]) || '';
   let noteHtml = note ? `<span class="item-note">${escapeHtml(note)}</span>` : '';
   let internalNoteHtml = (internal && internalNote) ? `<span class="item-internal-note">🔒 ${escapeHtml(internalNote)}</span>` : '';
-  nameCol.innerHTML = `<span class="name">${escapeHtml(c.name)}${c.material?'<span class="alw-tag">allowance</span>':''} <button class="remove-x" type="button">Remove</button></span><span class="unit">${escapeHtml(c.unit||'unit(s)')}</span>${noteHtml}${internalNoteHtml}`;
+  nameCol.innerHTML = `<span class="name">${escapeHtml(c.name)}${c.material?'<span class="alw-tag">'+t('allowanceTag')+'</span>':''} <button class="remove-x" type="button">${t('cx.remove')}</button></span><span class="unit">${escapeHtml(showName(c.unit||'unit(s)'))}</span>${noteHtml}${internalNoteHtml}`;
   nameCol.querySelector('.remove-x').onclick=()=>{ removeCustomLine(inst, ci); renderAll(); };
+  if(!internal && qty>0) nameCol.appendChild(clientNoteButton(inst, k, c.name, tradeForCustomLine(CATALOG, inst, c), note));
   row.appendChild(nameCol);
   if(internal){
     const priceInput=document.createElement('input'); priceInput.className='price-input'; priceInput.value=customPrice(c); priceInput.inputMode='decimal';
@@ -896,6 +619,22 @@ function renderCustomRow(inst, ci, c, internal){
   return row;
 }
 
+/* v014: Client view can add the same client-visible note the pitch asks for, with the trade's prompt. */
+function clientNoteButton(inst, k, name, trade, note){
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'note-btn client-note-btn';
+  b.textContent = note ? t('pitch.noteEdit') : t('pitch.noteAdd');
+  b.setAttribute('aria-label', (note ? t('pitch.noteEdit') : t('pitch.noteAdd')) + ': ' + showName(name));
+  b.onclick = ()=>{
+    const val = prompt(tradePrompt(t, trade) + ' (' + tradeLabel(t, trade) + ' · ' + showName(name) + ')', note);
+    if(val===null) return;
+    if(!inst.itemNotes) inst.itemNotes = {};
+    if(val.trim()) inst.itemNotes[k] = val.trim(); else delete inst.itemNotes[k];
+    renderAll();
+  };
+  return b;
+}
+
 const CUSTOM_MARKUP = 2.22; // same price-to-sub ratio as the standard price list
 const CUSTOM_UNITS = ['1 time fee','each','unit(s)','per LF','Sq. Ft.','per hour','per day'];
 function renderCustomAdd(inst, groupName, collapsed){
@@ -910,29 +649,29 @@ function renderCustomAdd(inst, groupName, collapsed){
   const wrap=document.createElement('div'); wrap.className='cx-add';
   const starters = (room.starters||[]);
   wrap.innerHTML = `
-    ${room.customOnly ? `<button class="cx-book">＋ Add from price list</button>` : ''}
+    ${room.customOnly ? `<button class="cx-book">${t('cx.fromList')}</button>` : ''}
     ${starters.length ? `<div class="cx-starters">${starters.map((st,i)=>`<button data-i="${i}" class="${st.material?'alw':''}">${escapeHtml(st.name)}</button>`).join('')}</div>` : ''}
-    <label>Line item<input class="cx-name" placeholder="+ Add custom line item"></label>
+    <label>${t('cx.lineItem')}<input class="cx-name" placeholder="${t('cx.placeholder')}"></label>
     <div class="cx-row">
-      <label>Unit<select class="cx-unit">${CUSTOM_UNITS.map(u=>`<option>${u}</option>`).join('')}</select></label>
-      <label>Qty<input class="cx-qty mono" inputmode="decimal" value="1"></label>
+      <label>${t('cx.unit')}<select class="cx-unit">${CUSTOM_UNITS.map(u=>`<option value="${u}">${escapeHtml(showName(u))}</option>`).join('')}</select></label>
+      <label>${t('cx.qty')}<input class="cx-qty mono" inputmode="decimal" value="1"></label>
     </div>
     <div class="cx-row">
-      ${internal ? `<label>Your cost / unit (sub)<input class="cx-sub mono" inputmode="decimal" placeholder="$0"></label>` : ''}
-      <label>Client price / unit<input class="cx-price mono" inputmode="decimal" placeholder="${internal?'auto':'$0'}"></label>
+      ${internal ? `<label>${t('cx.sub')}<input class="cx-sub mono" inputmode="decimal" placeholder="$0"></label>` : ''}
+      <label>${t('cx.price')}<input class="cx-price mono" inputmode="decimal" placeholder="${internal?t('cx.auto'):'$0'}"></label>
     </div>
-    ${room.customOnly ? `<label>Category (for the budget)<select class="cx-cat"><option value="">Pick automatically</option>${CX_CATEGORIES.map(c=>`<option>${c}</option>`).join('')}</select></label>` : ''}
-    <label class="cx-check"><input type="checkbox" class="cx-alw"> Material allowance (billed at cost, no markup)</label>
+    ${room.customOnly ? `<label>${t('cx.cat')}<select class="cx-cat"><option value="">${t('cx.pickAuto')}</option>${CX_CATEGORIES.map(c=>`<option value="${c}">${escapeHtml(tradeLabel(t, c))}</option>`).join('')}</select></label>` : ''}
+    <label class="cx-check"><input type="checkbox" class="cx-alw"> ${t('cx.allowance')}</label>
     <div class="cx-hint"></div>
-    <button class="cx-go">Add line</button>`;
+    <button class="cx-go">${t('cx.add')}</button>`;
   const $ = (q)=> wrap.querySelector(q);
   const num = (el)=> el ? parseFloat(String(el.value).replace(/[^0-9.]/g,'')) : NaN;
   if($('.cx-book')) $('.cx-book').onclick = ()=> openPriceListPicker(inst);
   const hint = ()=>{
     const sub = num($('.cx-sub')), pr = num($('.cx-price')), alw = $('.cx-alw').checked;
-    let t = '';
-    if(internal && isFinite(sub) && sub>0 && !(isFinite(pr) && pr>0)) t = alw ? `Client pays ${fmt(sub)} / unit (at cost).` : `Price will be ${fmt(Math.round(sub*CUSTOM_MARKUP*grossFactor()*100)/100)} / unit (your usual markup).`;
-    $('.cx-hint').textContent = t;
+    let msg = '';
+    if(internal && isFinite(sub) && sub>0 && !(isFinite(pr) && pr>0)) msg = alw ? t('cx.hintCost').replace('{p}', fmt(sub)) : t('cx.hintMarkup').replace('{p}', fmt(Math.round(sub*CUSTOM_MARKUP*grossFactor()*100)/100));
+    $('.cx-hint').textContent = msg;
   };
   ['.cx-sub','.cx-price','.cx-alw'].forEach(q=>{ const el=$(q); if(el){ el.addEventListener('input', hint); el.addEventListener('change', hint); } });
   wrap.querySelectorAll('.cx-starters button').forEach(b=> b.onclick = ()=>{
@@ -956,7 +695,7 @@ function renderCustomAdd(inst, groupName, collapsed){
     if(!alw) line.sub = (isFinite(sub) && sub>0) ? sub : 0;
     inst.custom.push(line);
     const q = num($('.cx-qty')); inst.qty[inst.instanceId+"::custom::"+(inst.custom.length-1)] = isFinite(q) && q>0 ? q : 1;
-    renderAll(); showToast('Added: '+name);
+    renderAll(); showToast(t('cx.added').replace('{name}', name));
   };
   return wrap;
 }
@@ -1053,8 +792,6 @@ function renderSummary(){
   const dueRow = document.getElementById('dueRow');
   if(taxRow){ taxRow.hidden = !(totals.tax > 0); document.getElementById('sumTax').textContent = fmt(totals.tax||0); }
   if(dueRow){ dueRow.hidden = !(totals.tax > 0); dueRow.querySelector('.lbl').textContent = t('tax.due'); document.getElementById('sumDue').textContent = fmt(totals.amountDue||totals.grand); }
-  const badge = document.getElementById('signedBadge');
-  if(badge) badge.hidden = !pricesLocked(state);
   document.getElementById('drawRowsBox').innerHTML = drawRowsHtml('sum-row', totals.grand);
 
   document.getElementById('discountType').value = (state.discount&&state.discount.type)||'percent';
@@ -1134,10 +871,6 @@ function renderClientPreview(){
   document.getElementById('namePreview').textContent = state.client.name.trim() || t('newQuote');
   const slot = document.getElementById('discoverySummarySlot');
   slot.innerHTML = discoverySummaryHtml();
-  const editBtn = document.getElementById('editDiscoveryBtn');
-  if(editBtn){
-    editBtn.onclick = ()=>{ state.screen='discovery'; state.discoveryStep=0; renderAll(); };
-  }
 }
 
 /* =================================================================
@@ -1466,7 +1199,7 @@ function renderProjectSchedule(body){
 function renderScheduleList(view, tasks){
   let lastPhaseMonth = '';
   tasks.forEach(t=>{
-    const month = t.start ? dParse(t.start).toLocaleDateString(dateLocale(),{month:'long', year:'numeric', timeZone:'UTC'}) : t('sched.notScheduled');
+    const month = t.start ? dParse(t.start).toLocaleDateString(dateLocale(),{month:'long', year:'numeric', timeZone:'UTC'}) : tr('sched.notScheduled');
     if(month!==lastPhaseMonth){ const h = document.createElement('div'); h.className='sched-month'; h.textContent = month; view.appendChild(h); lastPhaseMonth = month; }
     const s = taskStatus(t);
     const pred = t.pred ? taskById(t.pred) : null;
@@ -1684,7 +1417,7 @@ function buildScheduleCalendarDocHtml(opts){
     return `<section class="cal-page">${headHtml(label)}
       <div class="cal-grid"><div class="cal-dow">${(getLang()==='es'?['domingo','lunes','martes','miércoles','jueves','viernes','sábado']:['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday']).map(d=>`<span>${d}</span>`).join('')}</div>${rows}</div>
       ${legendHtml}
-      <footer class="cal-foot">${COMPANY.legalName} · ${COMPANY.phone} · ${COMPANY.website}<span>Dates are estimates and may shift with inspections, deliveries and weather. We'll keep you updated.</span></footer>
+      <footer class="cal-foot">${scheduleFootHtml()}<span>Dates are estimates and may shift with inspections, deliveries and weather. We'll keep you updated.</span></footer>
     </section>`;
   }).join('');
 
@@ -1694,7 +1427,7 @@ function buildScheduleCalendarDocHtml(opts){
       <td><i class="dot" style="--phase:${phaseColor(t.phase)}"></i>${escapeHtml(t.title)}</td>${opts.assignees?`<td>${escapeHtml(t.assignee)||'—'}</td>`:''}<td>${t.done?'Complete':(t.progress?t.progress+'%':'')}</td></tr>`).join('');
     listPage = `<section class="cal-page list">${headHtml('All tasks')}
       <table class="cal-table"><thead><tr><th>Start</th><th>Finish</th><th class="n">Workdays</th><th>Task</th>${opts.assignees?'<th>Assigned to</th>':''}<th>Status</th></tr></thead><tbody>${rows}</tbody></table>
-      <footer class="cal-foot">${COMPANY.legalName} · ${COMPANY.phone} · ${COMPANY.website}<span>Dates are estimates and may shift with inspections, deliveries and weather.</span></footer>
+      <footer class="cal-foot">${scheduleFootHtml()}<span>Dates are estimates and may shift with inspections, deliveries and weather.</span></footer>
     </section>`;
   }
 
@@ -2038,15 +1771,7 @@ function openShiftSheet(){
    Budget = sub cost x qty from the quote (editable per job).
    Paid   = payments in the Payments tab tied to that line.
 ================================================================= */
-function categoryForGroup(groupName){
-  const g = String(groupName||'');
-  const exact = PAYMENT_CATEGORIES.find(c=> c.toLowerCase()===g.toLowerCase()); if(exact) return exact;
-  const rules = [[/permit|design|engineer/i,'Design & Permitting'],[/demo|prep/i,'Demo & Prep'],[/framing|structural/i,'Framing & Structural'],
-    [/concrete|trench/i,'Concrete'],[/plumb|tub|shower|steam/i,'Plumbing'],[/electric/i,'Electrical'],[/hvac|mechanical/i,'HVAC'],
-    [/drywall/i,'Drywall'],[/cabinet|countertop|vanity|closet/i,'Cabinetry & Countertops'],[/tile|floor|backsplash/i,'Tile & Flooring'],
-    [/paint|finish|trim|close/i,'Painting & Finishes']];
-  const hit = rules.find(r=> r[0].test(g)); return hit ? hit[1] : 'Other';
-}
+/* v014: categoryForGroup moved unchanged to trades.js, shared with the trade-first pitch. */
 /* =================================================================
    BUDGET BY ROOM & CATEGORY + SPLIT SUB PAYMENTS (v28)
    Categories are the same sections you quote with. Custom-build rooms
@@ -2054,15 +1779,7 @@ function categoryForGroup(groupName){
 ================================================================= */
 const OTHER_MATERIALS = 'Other materials';
 const CX_CATEGORIES = ['Design & Permitting','Demo & Prep','Framing & Structural','Drywall','Concrete','Plumbing','Electrical','HVAC','Cabinetry & Countertops','Tile & Flooring','Painting & Finishes','Other'];
-function inferCategoryFromName(name){
-  const n = String(name||'');
-  const rules = [[/permit|design|drawing|engineer/i,'Design & Permitting'],[/demo|remov|haul|protection|tear/i,'Demo & Prep'],
-    [/drywall|sheetrock|patch/i,'Drywall'],[/fram|wall|header|soffit|door/i,'Framing & Structural'],[/concrete|trench/i,'Concrete'],
-    [/plumb|sink|faucet|ice maker|water|drain|gas line|toilet/i,'Plumbing'],[/electric|outlet|circuit|wiring|wire|switch|light|sconce|led|low voltage|tv box|220/i,'Electrical'],
-    [/hvac|duct|vent/i,'HVAC'],[/cabinet|countertop|shel|vanity|closet|hardware|drawer|door fronts|box/i,'Cabinetry & Countertops'],
-    [/tile|floor|lvp|backsplash|grout/i,'Tile & Flooring'],[/paint|stain|trim|baseboard|crown|caulk|finish|clean/i,'Painting & Finishes']];
-  const hit = rules.find(r=> r[0].test(n)); return hit ? hit[1] : 'Other';
-}
+/* v014: inferCategoryFromName moved unchanged to trades.js. */
 function catalogGroupOfItem(id){
   for(const key of Object.keys(CATALOG)){ for(const g of CATALOG[key].groups){ if(g.items.some(it=> it.id===id)) return g.name; } }
   return null;
@@ -2594,10 +2311,10 @@ function renderProjectChangeOrders(body){
       </div>
       <div class="co-actions">
         ${co.status==='Pending' ? '<button class="co-approve">Mark approved</button>' : ''}
-        <button class="co-print">Print for signature</button>
-        <button type="button" class="co-email">${t('send.email')}</button>
-        <button type="button" class="co-text">${t('send.text')}</button>
-        <label class="doc-lang">${t('docLang')} <select data-doclang="change-order"><option value="en">English</option><option value="es">Español</option><option value="pt">Português</option></select></label>
+        <button class="co-print">Print change order</button>
+        <button type="button" class="co-email">${tr('send.email')}</button>
+        <button type="button" class="co-text">${tr('send.text')}</button>
+        <label class="doc-lang">${tr('docLang')} <select data-doclang="change-order"><option value="en">English</option><option value="es">Español</option><option value="pt">Português</option></select></label>
         <button class="co-edit">Edit</button>
       </div>`;
     row.querySelector('.co-edit').onclick = ()=> openCOEditor(co.id);
@@ -2761,13 +2478,13 @@ function renderProjectPayments(body){
   document.getElementById('payAddBtn').onclick = async ()=>{
     const amount = parseFloat(amt.value.replace(/[^0-9.\-]/g,''))||0;
     if(!amount){ amt.focus(); amt.classList.add('err'); return; }
-    const v = sel.value, t = v==='custom' ? null : targets[+v];
+    const v = sel.value, target = v==='custom' ? null : targets[+v]; // v013: was `t`, which hid the translation function t()
     const status = document.getElementById('payStatus').value;
     const btn = document.getElementById('payAddBtn'); btn.disabled = true;
     const invNo = await nextGlobalInvoiceNumber();
     state.project.payments.push({
       id:uid(), number:'INV-'+invNo, date: document.getElementById('payDate').value, amount,
-      kind: t ? t.kind : 'custom', refId: t ? t.refId : '', label: desc.value.trim() || (t ? t.label : 'Invoice'),
+      kind: target ? target.kind : 'custom', refId: target ? target.refId : '', label: desc.value.trim() || (target ? target.label : 'Invoice'),
       status, paidDate: status==='paid' ? document.getElementById('payDate').value : '',
       method: document.getElementById('payMethod').value.trim(), notes:'',
     });
@@ -2978,7 +2695,7 @@ function buildInternalQuoteBreakdownHtml(){
   .qb-kpis em{display:block;font-style:normal;font-size:11px;color:#555;margin-top:2px;}
   .qb-kpis .hi{background:#404a2d;border-color:#404a2d;} .qb-kpis .hi span,.qb-kpis .hi em{color:#e8dcc0;} .qb-kpis .hi b{color:#fff;}
   .qb-flags{font-family:Arial,sans-serif;font-size:12px;background:#fbf3e8;border:1px solid #e6cfae;border-radius:6px;padding:10px 14px;margin:16px 0;}
-  .qb-flags.ok{background:#eef4ea;border-color:#c9dcbf;color:#3d5a2e;}
+  .qb-flags.ok{background:#E3F3E7;border-color:#2E7D46;color:#146C2E;}
   .qb-flags ul{margin:4px 0 0;padding-left:18px;line-height:1.6;}
   .qb-room{margin:6px 0 16px;break-inside:auto;}
   .qb-room h3{font-family:Arial,sans-serif;font-size:14px;color:#2f3721;margin:14px 0 6px;border-bottom:2px solid #a87640;padding-bottom:4px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;}
@@ -3262,12 +2979,6 @@ function openQbEstimateSheet(){
   });
 }
 
-function signedBlock(docType){
-  const sig = state.signatures && state.signatures[docType];
-  if(!sig || !sig.name) return '';
-  const img = sig.image ? `<img alt="" src="${sig.image}" style="height:64px">` : '<div class="ln"></div>';
-  return `${img}<b>${escapeHtml(sig.name)}</b><small>${escapeHtml(sig.at)} · ${fmt(sig.total)}</small>`;
-}
 function proposalPhotos(){
   const on = document.getElementById('includePhotos');
   const photos = (window.__sitebidPhotoCache || []).filter(p => !state.jobId || p.jobId === state.jobId);
@@ -3300,7 +3011,7 @@ function buildChangeOrderDocHtml(co){
       ${co.scheduleDays ? `<div class="pr-sum-row"><span>${t('pdf.scheduleImpact')}</span><span>+${co.scheduleDays} ${co.scheduleDays>1?t('pdf.workdays'):t('pdf.workday')}</span></div>` : ''}
     </div>
     <div class="pr-terms"><p>${t('pdf.coTerms')}</p></div>
-    <div class="doc-sig"><div>${signedBlock('changeorder') || '<div class="ln"></div><b>'+t('pdf.clientSignature')+'</b><small>'+t('pdf.dateLine')+'</small>'}</div><div><div class="ln"></div><b>${COMPANY.legalName}</b><small>${t('pdf.dateLine')}</small></div></div>`;
+    <div class="doc-sig"><div><div class="ln"></div><b>${t('pdf.clientSignature')}</b><small>${t('pdf.dateLine')}</small></div><div><div class="ln"></div><b>${COMPANY.legalName}</b><small>${t('pdf.dateLine')}</small></div></div>`;
   return docShell(`${t('pdf.changeOrder')} #${co.number} — ${c.name||''}`, body);
 }
 function buildInvoiceDocHtml(p){
@@ -3328,8 +3039,8 @@ function buildInvoiceDocHtml(p){
       ${open?'':`<div class="pr-sum-row"><span>${t('pdf.thisPayment')}</span><span>${fmt(p.amount)}</span></div>`}
       <div class="pr-sum-row grand"><span>${open?t('pdf.balanceAfter'):t('pdf.balanceLeft')}</span><span>${fmt(balanceAfter)}</span></div>
     </div>
-    <div class="pr-terms"><p>${t('pdf.thanks')} ${COMPANY.payableTo} ${t('pdf.questionsCall')} ${COMPANY.phone}.</p></div>
-    <div class="doc-sig"><div>${signedBlock('invoice') || '<div class="ln"></div><b>'+t('pdf.clientSignature')+'</b><small>'+t('pdf.dateLine')+'</small>'}</div></div>`;
+    <div class="pr-terms"><p>${termsLineHtml()}</p></div>
+    <div class="doc-sig"><div><div class="ln"></div><b>${t('pdf.clientSignature')}</b><small>${t('pdf.dateLine')}</small></div></div>`;
   return docShell(`${t('pdf.invoice')} ${p.number||''} — ${c.name||''}`, body);
 }
 
@@ -3444,7 +3155,7 @@ function renderProjectExport(body){
     <button class="print-btn" id="btnClientBreakdown" style="margin-top:8px;border-color:var(--ink-dim);color:var(--ink-dim);">${t('clientBreakdown')}</button>
     <label class="doc-lang">${t('docLang')} <select data-doclang="client-breakdown"><option value="en">English</option><option value="es">Español</option><option value="pt">Português</option></select></label>
     <button class="print-btn" id="btnScheduleCal" style="margin-top:8px;border-color:var(--ink-dim);color:var(--ink-dim);">Generate client schedule calendar (PDF)</button>
-    <button class="print-btn" id="btnQbThis" style="margin-top:8px;border-color:#7fae68;color:#9cc489;">QuickBooks export — this job (CSV)</button>
+    <button class="print-btn qb-this-btn" id="btnQbThis" style="margin-top:8px;">QuickBooks export — this job (CSV)</button>
   `;
   document.getElementById('btnScheduleCal').onclick = ()=> openPrintScheduleSheet();
   document.getElementById('btnQbThis').onclick = ()=> openQuickBooksExport('this');
@@ -3769,19 +3480,56 @@ ${bodyHtml}
 ================================================================= */
 function renderAll(){
   if(state.screen==='jobs'){ renderJobsScreen(); }
-  else if(state.screen==='discovery'){ renderDiscovery(); }
-  else if(state.screen==='landing' || state.screen==='landing-add'){ renderLanding(); }
-  else if(state.screen==='wizard'){ renderWizard(); }
+  else if(state.screen==='landing' && state.mode==='pitch' && !state.projectRooms.length){ renderPitch(); }
+  else if(state.screen==='discovery' || state.screen==='wizard' || state.screen==='landing' || state.screen==='landing-add'){
+    // v013: the guided questions are gone. Old "discovery"/"wizard" screens open the price list or the rooms they already have.
+    if(state.screen!=='landing-add') state.screen = state.projectRooms.length ? 'review' : 'landing';
+    if(state.screen==='review'){ if(!findInstance(state.activeInstanceId)) state.activeInstanceId = state.projectRooms[0].instanceId; renderAll(); return; }
+    renderLanding();
+  }
+  else if(state.screen==='review' && state.mode==='pitch'){ renderPitch(); }
   else if(state.screen==='review'){ renderNav(); renderReviewMain(); renderSummary(); }
   else if(state.screen==='project'){ renderProjectScreen(); }
   renderClientPreview();
+  scheduleAutosave();
 }
 
 /* =================================================================
    MODE TOGGLE / CLIENT FIELDS / SUMMARY EXPAND / STORAGE
 ================================================================= */
-document.getElementById('btnClientMode').onclick=()=>{ state.mode='client'; document.getElementById('btnClientMode').classList.add('active'); document.getElementById('btnInternalMode').classList.remove('active'); renderAll(); };
-document.getElementById('btnInternalMode').onclick=()=>{ state.mode='internal'; document.getElementById('btnInternalMode').classList.add('active'); document.getElementById('btnClientMode').classList.remove('active'); renderAll(); };
+/* v014: Pitch (trade-first customer screen) beside Client view, plus Internal. */
+const MODE_BUTTONS = { pitch: 'btnPitchMode', client: 'btnClientMode', internal: 'btnInternalMode' };
+function syncModeButtons(){
+  Object.entries(MODE_BUTTONS).forEach(([m, id])=>{
+    const b = document.getElementById(id); if(!b) return;
+    const on = state.mode===m;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+}
+function setMode(m){
+  state.mode = MODE_BUTTONS[m] ? m : 'client';
+  if(state.mode==='pitch') resetPitchView();
+  syncModeButtons();
+  renderAll();
+  if(typeof window.scrollTo==='function') window.scrollTo(0, 0);
+}
+Object.entries(MODE_BUTTONS).forEach(([m, id])=>{ const b = document.getElementById(id); if(b) b.onclick = ()=> setMode(m); });
+function jobPhotos(){ return (window.__sitebidPhotoCache || []).filter(p => !state.jobId || p.jobId === state.jobId); }
+function renderPitch(){
+  document.getElementById('catNav').style.display = 'none';
+  const cb = document.getElementById('includePhotos');
+  renderPitchScreen(document.getElementById('mainArea'), {
+    state, catalog: CATALOG, tx: t, showName, showRoom, fmt, qtyUnit, totals: projectTotals(),
+    photos: jobPhotos(), includePhotos: !!(cb && cb.checked),
+    setIncludePhotos: (on)=>{ if(cb) cb.checked = !!on; },
+    goClientView: ()=> setMode('client'),
+    share: ()=> document.getElementById('btnShare').click(),
+    checkUpdates: ()=>{ const b = document.getElementById('btnCheckUpdate'); if(b) b.click(); },
+    rerender: ()=> renderAll(),
+  });
+  if(state.projectRooms.length) renderSummary(); else document.getElementById('summaryBar').style.display = 'none';
+}
 
 ['cName','cAddress','cPhone','cEmail','cDate','cConsultant'].forEach(id=>{
   document.getElementById(id).addEventListener('input',(e)=>{
@@ -3796,8 +3544,10 @@ document.getElementById('summaryToggle').onclick=()=>{
   document.getElementById('summaryExpanded').classList.toggle('open', summaryOpen);
   document.getElementById('summaryCaret').textContent = summaryOpen?'▼':'▲';
 };
+let shareSetupPassed = false;
 document.getElementById('btnShare').addEventListener('click', async (event)=>{
   event.stopPropagation();
+  if (!shareSetupPassed && window.__sitebidMaybeAskSetup) { window.__sitebidMaybeAskSetup(state, ()=>{ shareSetupPassed = true; try { document.getElementById('btnShare').click(); } finally { shareSetupPassed = false; } }); return; }
   const name = (state.client.name || '').trim() || t('proj.untitled');
   const payload = buildShare({
     title: t('share.title').replaceAll('{name}', name),
@@ -3819,7 +3569,7 @@ function buildProposalBodyHtml(brand){
 
   let html = isAlt ? `
     <div class="pr-header alt-head">
-      <div class="alt-info"><b>${COMPANY.brand}</b><span>${COMPANY.legalName}</span><span>${COMPANY.address}</span><span>${COMPANY.phone}</span><span>${COMPANY.email}</span><span>${COMPANY.website}</span><span>${t('company.license')}</span></div>
+      <div class="alt-info">${altInfoHtml()}</div>
       ${wordmarkHtml()}
     </div>
     <div class="pr-title alt-title">${t('pdf.proposal')}</div>` : `
@@ -3941,9 +3691,9 @@ function buildProposalBodyHtml(brand){
     ${proposalPhotos()}
     <div class="pr-signatures">
     <div class="pr-sig-block">
-      ${state.signatures && state.signatures.proposal && state.signatures.proposal.image ? `<img alt="" src="${state.signatures.proposal.image}" style="height:64px">` : '<div class="pr-sig-line"></div>'}
+      <div class="pr-sig-line"></div>
       <div class="pr-sig-label">${t('pdf.clientSig')}</div>
-      <div class="pr-sig-date">${state.signatures && state.signatures.proposal ? escapeHtml(state.signatures.proposal.name)+' · '+escapeHtml(state.signatures.proposal.at) : t('pdf.dateLine')}</div>
+      <div class="pr-sig-date">${t('pdf.dateLine')}</div>
     </div>
     <div class="pr-sig-block">
       <div class="pr-sig-line"></div>
@@ -4069,7 +3819,7 @@ function addDocToolbar(html){
 /* Alternate layout: same company details, side-by-side header, then the shared print theme. */
 function alternateFormatHtml(html){
   if(html.includes('alt-head')) return alternateRecolor(html);
-  const altHead = `<div class="alt-head"><div class="alt-info"><b>${COMPANY.brand}</b><span>${COMPANY.legalName}</span><span>${COMPANY.address}</span><span>${COMPANY.phone}</span><span>${COMPANY.email}</span><span>${COMPANY.website}</span><span>${t('company.license')}</span></div>${wordmarkHtml()}</div>`;
+  const altHead = `<div class="alt-head"><div class="alt-info">${altInfoHtml()}</div>${wordmarkHtml()}</div>`;
   html = html.replace(/<div class="pr-brand">[\s\S]*?<\/div>\s*<div class="pr-sub">[\s\S]*?<\/div>\s*<div class="pr-title">/,
     altHead + '<div class="pr-title alt-title">');
   return alternateRecolor(html);
@@ -4200,7 +3950,7 @@ function buildScopeOfWorkBodyHtml(){
   }
 
   html += `<div class="pr-terms">
-    <p>This document describes project scope and quantities only. Refer to the signed proposal for total investment and payment schedule.</p>
+    <p>This document describes project scope and quantities only. Refer to the proposal for total investment and payment schedule.</p>
   </div>`;
 
   return html;
@@ -4300,17 +4050,17 @@ let savedSignature = null;
 function contentSignature(){
   return JSON.stringify([state.client, state.discount, state.commissionPct, hasTargetProfit()?[state.profitPct,state.priceFactor]:null, state.projectRooms, state.jobStatus, state.project, state.discoveryAnswers, state.discoveryNotes||{}, state.drawSchedule||null, !!state.showRoomPrices, docBrand()]);
 }
-function markSaved(){ savedSignature = contentSignature(); }
+function markSaved(){ savedSignature = contentSignature(); lastAutosaveSig = (typeof autosaveSignature==='function') ? autosaveSignature() : null; }
 function hasUnsavedChanges(){
   const hasContent = !!(state.client.name||state.client.address) || state.projectRooms.length>0;
   return hasContent && savedSignature!==null && contentSignature()!==savedSignature;
 }
 window.addEventListener('beforeunload', (e)=>{ if(hasUnsavedChanges()){ e.preventDefault(); e.returnValue=''; } });
 function showToast(msg){
-  let t = document.getElementById('toast');
-  if(!t){ t = document.createElement('div'); t.id='toast'; t.setAttribute('role','status'); document.body.appendChild(t); }
-  t.textContent = msg; t.classList.add('show');
-  clearTimeout(showToast._h); showToast._h = setTimeout(()=> t.classList.remove('show'), 2200);
+  let el = document.getElementById('toast');
+  if(!el){ el = document.createElement('div'); el.id='toast'; el.setAttribute('role','status'); document.body.appendChild(el); }
+  el.textContent = msg; el.classList.add('show');
+  clearTimeout(showToast._h); showToast._h = setTimeout(()=> el.classList.remove('show'), 2200);
 }
 
 let projectAutosaveTimer = null;
@@ -4319,20 +4069,66 @@ function scheduleProjectAutosave(){
   if(!state.jobId || !hasUnsavedChanges()) return;
   projectAutosaveTimer = setTimeout(()=>{ if(state.screen==='project' && hasUnsavedChanges()) saveQuote(true); }, 1500);
 }
+
+/* v013: save and resume. Every change autosaves on the device; the last open job reopens on launch. */
+const LAST_JOB_KEY = 'sitebid-last-job';
+function rememberLastJob(id){ try{ if(id) localStorage.setItem(LAST_JOB_KEY, id); else localStorage.removeItem(LAST_JOB_KEY); }catch(e){ /* ignore */ } }
+function lastJobId(){ try{ return localStorage.getItem(LAST_JOB_KEY); }catch(e){ return null; } }
+async function persistJob(){
+  const name = state.client.name.trim() || ('Untitled '+new Date().toLocaleDateString());
+  const id = state.jobId || ('quote_'+name.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'_'+Date.now());
+  state.jobId = id;
+  state.appVersion = 'v014';
+  await storageSet(id, JSON.stringify(state));
+  let list = await getJobIndex();
+  list = list.filter(q=>q.id!==id);
+  list.push({ id, name, address: state.client.address||"", total: contractTotal(), status: state.jobStatus, savedAt: new Date().toISOString() });
+  await setJobIndex(list);
+  rememberLastJob(id);
+  return name;
+}
+function jobHasContent(){
+  const c = state.client || {};
+  return !!(c.name||c.address||c.phone||c.email) || (state.projectRooms||[]).length>0;
+}
+function autosaveSignature(){ return JSON.stringify([contentSignature(), state.activeInstanceId||null, state.mode||'client', state.screen==='project' ? 'project' : 'quote']); }
+let lastAutosaveSig = null;
+let autosaveTimer = null;
+function setSaveState(kind){
+  const el = document.getElementById('saveState');
+  if(!el) return;
+  if(!kind){ el.hidden = true; el.textContent = ''; return; }
+  el.hidden = false;
+  el.dataset.state = kind;
+  el.classList.toggle('is-saving', kind==='saving');
+  el.textContent = kind==='saving' ? t('save.saving') : '✓ ' + t('save.saved');
+}
+function scheduleAutosave(delay){
+  clearTimeout(autosaveTimer);
+  autosaveTimer = setTimeout(()=>{ runAutosave(); }, delay==null ? 600 : delay);
+}
+async function runAutosave(){
+  clearTimeout(autosaveTimer);
+  if(state.screen==='jobs' || !jobHasContent()) return;
+  const sig = autosaveSignature();
+  if(state.jobId && sig===lastAutosaveSig){ setSaveState('saved'); return; }
+  setSaveState('saving');
+  try{
+    await persistJob();
+    savedSignature = contentSignature();
+    lastAutosaveSig = autosaveSignature();
+    setSaveState('saved');
+  }catch(err){ console.error(err); setSaveState(null); }
+}
+window.__sitebidAutosaveNow = () => runAutosave();
+
 async function saveQuote(quiet){
   try{
     lockQuotedPrices();
-    const name = state.client.name.trim() || ('Untitled '+new Date().toLocaleDateString());
-    const id = state.jobId || ('quote_'+name.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'_'+Date.now());
-    state.jobId = id;
-    await storageSet(id, JSON.stringify(state));
-    const totals = projectTotals();
-    let list = await getJobIndex();
-    list = list.filter(q=>q.id!==id);
-    list.push({ id, name, address: state.client.address||"", total: contractTotal(), status: state.jobStatus, savedAt: new Date().toISOString() });
-    await setJobIndex(list);
+    const name = await persistJob();
     markSaved();
-    showToast(quiet===true ? 'Saved' : 'Saved: '+name);
+    setSaveState('saved');
+    showToast(quiet===true ? t('save.saved') : t('save.saved')+': '+name);
   }catch(err){ console.error(err); alert('Could not save:\n\n'+err.message); }
 }
 
@@ -4349,30 +4145,51 @@ async function openJob(id){
   if(!state.discoveryStep) state.discoveryStep = 0;
   if(!state.projectTab) state.projectTab = 'schedule';
   state.jobStatus = migrateStatus(state.jobStatus);
+  // v014: quotes stay unsigned. Saved signatures and revision fields on old jobs are kept as data but never read.
+  state.mode = modeForOpenedJob(state);
   if(state.commissionPct===undefined) state.commissionPct = 10; // saved before commission was adjustable
   ensureProjectData();
   hydrateClientFields();
-  if(!state.screen || state.screen==='landing' || state.screen==='wizard' || state.screen==='discovery'){ state.screen='review'; }
+  if(!Array.isArray(state.projectRooms)) state.projectRooms = [];
+  state.screen = screenForOpenedJob(state);
+  if(state.screen==='review' && !findInstance(state.activeInstanceId)) state.activeInstanceId = state.projectRooms[0] ? state.projectRooms[0].instanceId : null;
+  if(!state.client) state.client = {name:"",address:"",phone:"",email:"",date:"",consultant:""};
+  hydrateClientFields();
   markSaved();
+  rememberLastJob(state.jobId);
+  setSaveState('saved');
   renderAll();
 }
 
 async function duplicateJob(id){
   const res = await safeGet(id);
   if(!res) return;
-  const copy = JSON.parse(res.value);
-  copy.jobId = null;
-  copy.jobStatus = 'Draft';
+  const copy = duplicateAsDraft(JSON.parse(res.value));
   copy.project = emptyProjectData();
   copy.client = Object.assign({}, copy.client, { name: (copy.client.name||'Untitled')+' (Copy)' });
   state = copy;
   await saveQuote();
   await renderJobsScreen();
 }
+/* v013: one-tap Duplicate on the open quote: same rooms, quantities and client, as a new unsigned draft. */
+async function duplicateCurrentJob(){
+  await runAutosave();
+  const copy = duplicateAsDraft(state);
+  copy.project = emptyProjectData();
+  state = copy;
+  hydrateClientFields();
+  await persistJob();
+  markSaved();
+  setSaveState('saved');
+  renderAll();
+  showToast(t('dup.done'));
+}
+window.__sitebidDuplicate = () => duplicateCurrentJob();
 
 async function deleteJob(id){
   if(!confirm('Delete this job? This cannot be undone.')) return;
   try{ await storageDelete(id); }catch(e){ /* best effort */ }
+  if(lastJobId()===id) rememberLastJob(null);
   let list = await getJobIndex();
   list = list.filter(q=>q.id!==id);
   await setJobIndex(list);
@@ -4401,11 +4218,13 @@ async function openProject(id){
   renderAll();
 }
 
-function jobsNewHandler(){
+async function jobsNewHandler(){
+  await runAutosave();
   if(hasUnsavedChanges() && !confirm('You have unsaved changes. Start a new job anyway?')) return;
-  state = { client:{name:"",address:"",phone:"",email:"",date:"",consultant:""}, mode:'client', screen:'discovery', jobId:null, jobStatus:'Draft', discount:{type:'percent',value:0}, commissionPct:10, discoveryAnswers:{}, discoveryStep:0, landingSelection:{}, projectRooms:[], activeInstanceId:null, wiz:{queue:[],queueIndex:0,stepIndex:0,answers:{}}, project: emptyProjectData(), projectTab:'schedule' };
+  state = { client:{name:"",address:"",phone:"",email:"",date:"",consultant:""}, mode:'client', screen:'landing', jobId:null, jobStatus:'Draft', discount:{type:'percent',value:0}, commissionPct:10, discoveryAnswers:{}, discoveryStep:0, landingSelection:{}, projectRooms:[], activeInstanceId:null, wiz:{queue:[],queueIndex:0,stepIndex:0,answers:{}}, project: emptyProjectData(), projectTab:'schedule' };
   hydrateClientFields();
   markSaved();
+  rememberLastJob(null); setSaveState(null);
   renderAll();
 }
 
@@ -4414,6 +4233,7 @@ function renderJobCard(job){
   const showProject = PROJECT_UNLOCKED_STATUSES.includes(status);
   const card = document.createElement('div');
   card.className = 'job-card';
+  card.dataset.jobId = job.id;
   card.innerHTML = `
     <div class="job-card-top">
       <div>
@@ -4478,6 +4298,7 @@ async function renderJobsScreen(){
   const currentStatus = migrateStatus(current.status);
   const hero = document.createElement('div');
   hero.className = 'current-job';
+  hero.dataset.jobId = current.id;
   hero.innerHTML = `
     <p class="current-kicker">${t('currentJob')}</p>
     <div class="current-top">
@@ -4527,8 +4348,7 @@ function hydrateClientFields(){
   document.getElementById('cEmail').value = state.client.email||"";
   document.getElementById('cDate').value = state.client.date||"";
   document.getElementById('cConsultant').value = state.client.consultant||"";
-  document.getElementById('btnClientMode').classList.toggle('active', state.mode==='client');
-  document.getElementById('btnInternalMode').classList.toggle('active', state.mode==='internal');
+  syncModeButtons();
   document.getElementById('jobStatus').value = migrateStatus(state.jobStatus);
   syncBrandUi();
   const projRow = document.getElementById('projectAreaRow');
@@ -4579,15 +4399,26 @@ document.getElementById('btnOpenProject').onclick = ()=>{
 };
 document.getElementById('btnSave').onclick = ()=> saveQuote(false);
 document.getElementById('btnEditDraws').onclick = ()=> openDrawEditor(()=> renderAll());
-document.getElementById('btnLoad').onclick = ()=>{
+document.getElementById('btnLoad').onclick = async ()=>{
+  await runAutosave();
   if(hasUnsavedChanges() && !confirm('You have unsaved changes on this job. Leave without saving?')) return;
   renderJobsScreen();
 };
-document.getElementById('btnNew').onclick = ()=>{
+document.getElementById('btnNew').onclick = async ()=>{
+  await runAutosave();
   if(hasUnsavedChanges() ? !confirm('You have unsaved changes. Start a new blank job anyway?') : !confirm('Start a new blank job?')) return;
-  state = { client:{name:"",address:"",phone:"",email:"",date:"",consultant:""}, mode:'client', screen:'discovery', jobId:null, jobStatus:'Draft', discount:{type:'percent',value:0}, commissionPct:10, discoveryAnswers:{}, discoveryStep:0, landingSelection:{}, projectRooms:[], activeInstanceId:null, wiz:{queue:[],queueIndex:0,stepIndex:0,answers:{}}, project: emptyProjectData(), projectTab:'schedule' };
-  hydrateClientFields(); markSaved(); renderAll();
+  state = { client:{name:"",address:"",phone:"",email:"",date:"",consultant:""}, mode:'client', screen:'landing', jobId:null, jobStatus:'Draft', discount:{type:'percent',value:0}, commissionPct:10, discoveryAnswers:{}, discoveryStep:0, landingSelection:{}, projectRooms:[], activeInstanceId:null, wiz:{queue:[],queueIndex:0,stepIndex:0,answers:{}}, project: emptyProjectData(), projectTab:'schedule' };
+  hydrateClientFields(); markSaved(); rememberLastJob(null); setSaveState(null); renderAll();
 };
+
+/* v013: autosave on any edit, and flush when the app is hidden or closed. */
+document.addEventListener('input', ()=> scheduleAutosave(700), true);
+document.addEventListener('change', ()=> scheduleAutosave(300), true);
+document.addEventListener('click', ()=> scheduleAutosave(800), true);
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='hidden') runAutosave(); });
+window.addEventListener('pagehide', ()=> runAutosave());
+const dupBtn = document.getElementById('btnDuplicate');
+if(dupBtn) dupBtn.onclick = ()=> duplicateCurrentJob();
 
 /* INIT */
 hydrateClientFields();
@@ -4596,14 +4427,51 @@ initLang();
 applyDom();
 bindDocLang(document);
 const langSel = document.getElementById('appLang');
+const langSeg = document.getElementById('langSeg');
+function syncLangButtons(){
+  if(!langSeg) return;
+  const cur = getLang();
+  langSeg.querySelectorAll('[role="radio"]').forEach((b)=>{
+    const on = b.dataset.lang === cur;
+    b.setAttribute('aria-checked', on ? 'true' : 'false');
+    b.tabIndex = on ? 0 : -1;
+  });
+  if(langSel) langSel.value = cur;
+}
 if (langSel) {
   langSel.value = getLang();
   langSel.addEventListener('change', () => setLang(langSel.value));
 }
-onLangChange(() => { fillCompanyChrome(); renderAll(); });
+if (langSeg) {
+  const buttons = [...langSeg.querySelectorAll('[role="radio"]')];
+  const choose = (b, focus) => {
+    if(!b) return;
+    if(langSel) langSel.value = b.dataset.lang;
+    setLang(b.dataset.lang);
+    syncLangButtons();
+    if(focus) b.focus();
+  };
+  buttons.forEach((b, i)=>{
+    b.addEventListener('click', ()=> choose(b, false));
+    b.addEventListener('keydown', (e)=>{
+      const k = e.key;
+      let j = null;
+      if(k==='ArrowRight' || k==='ArrowDown') j = (i+1) % buttons.length;
+      else if(k==='ArrowLeft' || k==='ArrowUp') j = (i-1+buttons.length) % buttons.length;
+      else if(k==='Home') j = 0;
+      else if(k==='End') j = buttons.length-1;
+      if(j===null) return;
+      e.preventDefault();
+      choose(buttons[j], true);
+    });
+  });
+  syncLangButtons();
+}
+onLangChange(() => { syncLangButtons(); fillCompanyChrome(); renderAll(); });
 fillCompanyChrome();
-applyContrast(storedContrast());
 window.__sitebidState = () => state;
+window.__sitebidSetState = (next) => { state = next; };
+window.__sitebidHydrate = () => hydrateClientFields();
 window.__sitebidSave = () => saveQuote(true);
 window.__sitebidTotals = () => projectTotals();
 window.__sitebidRerender = () => renderAll();
@@ -4625,10 +4493,36 @@ export function documentsForLangTest(next, invoice) {
   try{
     await loadPriceBook();
     const list = await getJobIndex();
-    if(list.length>0) renderJobsScreen();
+    const last = lastJobId();
+    if(last && list.some(q=> q.id===last)) await openJob(last);
     else renderAll();
   }catch(err){
     console.error(err);
     renderAll();
   }
 })();
+
+/* v010: keep scrolled-to rows clear of the sticky header and the fixed total bar. */
+function updateScrollPadding(){
+  if(typeof document === 'undefined' || !document.documentElement) return;
+  const root = document.documentElement;
+  if(!root.style) return;
+  const header = document.querySelector('header.brand');
+  const banner = document.getElementById('updateBanner');
+  const summary = document.getElementById('summaryBar');
+  let top = header && header.getBoundingClientRect ? header.getBoundingClientRect().height : 0;
+  if(banner && !banner.hidden && banner.getBoundingClientRect) top += banner.getBoundingClientRect().height;
+  let bottom = 0;
+  if(summary && summary.getBoundingClientRect && getComputedStyle(summary).display !== 'none') bottom = summary.getBoundingClientRect().height;
+  root.style.setProperty('--sb-top', Math.ceil(top + 8) + 'px');
+  root.style.setProperty('--sb-bottom', Math.ceil(bottom + 8) + 'px');
+}
+if(typeof window !== 'undefined'){
+  window.addEventListener('resize', updateScrollPadding);
+  window.addEventListener('orientationchange', updateScrollPadding);
+  if(window.ResizeObserver){
+    const ro = new ResizeObserver(()=> updateScrollPadding());
+    ['header.brand', '#summaryBar', '#updateBanner'].forEach((sel)=>{ const el = document.querySelector(sel); if(el) ro.observe(el); });
+  }
+  setTimeout(updateScrollPadding, 0);
+}

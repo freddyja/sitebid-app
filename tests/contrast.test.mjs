@@ -21,52 +21,33 @@ export function contrast(a, b) {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-const standard = [
-  ['text on background', '#111827', '#F4F6F8', 4.5],
-  ['text on surface', '#111827', '#FFFFFF', 4.5],
-  ['secondary text on background', '#4B5563', '#F4F6F8', 4.5],
-  ['secondary text on surface', '#4B5563', '#FFFFFF', 4.5],
-  ['white on primary button', '#FFFFFF', '#1F2F4A', 4.5],
-  ['white on teal CTA', '#FFFFFF', '#0F766E', 4.5],
-  ['navy text on white secondary', '#1F2F4A', '#FFFFFF', 4.5],
-  ['Site wordmark on white', '#1F2F4A', '#FFFFFF', 4.5],
-  ['Bid wordmark on white', '#0F766E', '#FFFFFF', 4.5],
-  ['white on totals navy', '#FFFFFF', '#1F2F4A', 4.5],
-  ['success on white', '#15803D', '#FFFFFF', 3],
-  ['warning on white', '#B45309', '#FFFFFF', 3],
-  ['danger on white', '#B91C1C', '#FFFFFF', 4.5],
-  ['draft chip', '#111827', '#E5E7EB', 4.5],
-  ['quoted chip', '#115E59', '#CCFBF1', 4.5],
-  ['sold chip white on green', '#FFFFFF', '#15803D', 4.5],
-  ['in production chip', '#FFFFFF', '#1F2F4A', 4.5],
-  ['warranty chip', '#9A3412', '#FEF3C7', 4.5],
-  ['not sold chip', '#FFFFFF', '#B91C1C', 4.5],
-];
+const css = fs.readFileSync(new URL('../src/theme.css', import.meta.url), 'utf8');
+const rootBlock = css.slice(css.indexOf(':root {'), css.indexOf('}', css.indexOf(':root {')));
+function token(name) {
+  const m = rootBlock.match(new RegExp(name + ':\\s*(#[0-9A-Fa-f]{6})'));
+  assert.ok(m, 'token ' + name + ' is a hex color in :root');
+  return m[1].toUpperCase();
+}
 
-const sunlight = [
-  ['black text on white', '#000000', '#FFFFFF', 7],
-  ['white on midnight button', '#FFFFFF', '#0B1A30', 7],
-  ['dark teal on white', '#00534D', '#FFFFFF', 7],
-  ['Bid wordmark dark teal on white', '#00534D', '#FFFFFF', 4.5],
-  ['danger on white', '#8B0000', '#FFFFFF', 7],
-  ['focus not required as text', '#0050FF', '#FFFFFF', 3],
-];
-
-test('standard theme meets WCAG AA', () => {
-  const rows = standard.map(([name, fg, bg, min]) => {
-    const ratio = contrast(fg, bg);
-    return { name, fg, bg, ratio: Math.round(ratio * 100) / 100, min, pass: ratio + 0.001 >= min };
-  });
-  const fail = rows.filter((r) => !r.pass);
-  assert.deepEqual(fail, [], JSON.stringify(rows, null, 2));
-  fs.mkdirSync('/tmp/sitebid-contrast', { recursive: true });
-  fs.writeFileSync('/tmp/sitebid-contrast/table.json', JSON.stringify({ standard: rows, sunlight: sunlight.map(([name, fg, bg, min]) => {
-    const ratio = contrast(fg, bg);
-    return { name, fg, bg, ratio: Math.round(ratio * 100) / 100, min, pass: ratio + 0.001 >= min };
-  }) }, null, 2));
+test('v013: Warm contractor key values are in the single :root block (Bold is gone)', () => {
+  assert.equal(token('--header-bg'), '#F6E9D5');
+  assert.equal(token('--bg'), '#FBF4E8');
+  assert.equal(token('--surface'), '#FFFDF8');
+  assert.equal(token('--text'), '#2B2118');
+  assert.equal(token('--primary'), '#4A2F1D');
+  assert.equal(token('--accent'), '#B8431C');
+  assert.equal(token('--on-accent'), '#FFFFFF');
+  assert.equal(token('--total-bg'), '#FFFDF8');
+  assert.equal(token('--total-border'), '#B8431C');
+  assert.ok(!/#FF6A13|#06302E|#0B1211/i.test(rootBlock), 'no Bold colors left in :root');
 });
 
-test('high contrast text meets AAA where required', () => {
-  const rows = sunlight.map(([name, fg, bg, min]) => ({ name, ratio: contrast(fg, bg), min }));
-  for (const row of rows) assert.ok(row.ratio + 0.001 >= row.min, `${row.name} ${row.ratio.toFixed(2)} < ${row.min}`);
+test('v010: Sunlight mode is gone and the older greens no longer style status', () => {
+  const files = ['../index.html', '../src/theme.css', '../src/chrome.js', '../src/runtime.js', '../src/i18n/en.js', '../src/i18n/es.js', '../src/i18n/pt.js'];
+  for (const f of files) {
+    const text = fs.readFileSync(new URL(f, import.meta.url), 'utf8');
+    assert.ok(!/contrastToggle|data-contrast|sitebid-contrast|"sunlight"|"standardColors"/.test(text), f);
+  }
+  const theme = css.slice(css.indexOf('older green status colors'));
+  assert.ok(theme.includes('var(--success)'), 'status overrides use the success token');
 });

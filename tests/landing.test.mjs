@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CATALOG } from '../src/data/catalog.js';
 import { WIZARDS } from '../src/data/wizards.js';
-import { PROJECT_TYPES, LANDING_SECTIONS, PHONE_TILE_LIMIT, sectionRows } from '../src/data/questions.js';
+import * as Q from '../src/data/questions.js';
+const { PROJECT_TYPES, LANDING_SECTIONS, sectionRows } = Q;
 import { loadedTypes, REGISTERED_KEYS } from '../src/data/scopes/registry.js';
 import { roomTotalFor } from '../src/pricing.js';
 import { ui as enUi } from '../src/i18n/en.js';
@@ -33,7 +34,7 @@ test('landing sections keep every loaded type once and hide the rest', () => {
   assert.deepEqual(loadedTypes(other.groups[0].types), other.groups[0].types);
   const features = LANDING_SECTIONS.find((section) => section.key === 'features');
   assert.deepEqual(loadedTypes(features.groups[1].types), features.groups[1].types);
-  assert.equal(PHONE_TILE_LIMIT, 4);
+  assert.equal(Q.PHONE_TILE_LIMIT, undefined, 'v013: no partial Show all lists');
   assert.equal(PROJECT_TYPES.length, REGISTERED_KEYS.size);
 });
 
@@ -74,7 +75,7 @@ test('Spanish has every English interface and phrase key', () => {
   assert.equal(esPhrases.Drywall, 'Tablaroca');
   assert.equal(esPhrases['Which upgrades apply? Set quantities.'], '¿Qué mejoras aplican? Indique las cantidades.');
   assert.equal(esPhrases['Full name'], 'Nombre completo');
-  for (const key of ['landing.title', 'landing.skip', 'inv.create', 'inv.print', 'addRoom']) {
+  for (const key of ['pick.title', 'pick.intro', 'inv.create', 'inv.print', 'addRoom']) {
     assert.notEqual(enUi[key], esUi[key]);
   }
 });

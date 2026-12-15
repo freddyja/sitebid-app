@@ -1,11 +1,12 @@
 <!DOCTYPE html>
-<html lang="en" data-contrast="standard">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SiteBid</title>
 <meta name="description" content="SiteBid — quote it on site.">
-<meta name="theme-color" content="#1F2F4A">
+<meta name="theme-color" content="#F6E9D5">
+<meta name="color-scheme" content="light">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="SiteBid">
 <link rel="icon" href="./icon.svg" type="image/svg+xml">
@@ -23,20 +24,35 @@
     <div class="wordmark">
       <div class="wordmark-lockup" aria-label="SiteBid"><span class="wm-site">Site</span><span class="wm-bid">Bid</span></div>
       <p class="tagline" data-i18n="tagline">Quote it on site.</p>
-      <span class="sub"><span data-i18n="fieldQuotes">Field quotes</span> · <span id="headerPhone"></span></span>
+      <span class="sub"><span data-i18n="fieldQuotes">Field quotes</span><span class="sub-sep"> · </span><span id="headerPhone"></span></span>
     </div>
     <div class="header-actions">
-      <button id="btnInstall" class="header-contrast" type="button" hidden data-i18n="install.button" data-i18n-aria="install.button">Install app</button>
-      <button id="btnIosGuide" class="header-contrast" type="button" hidden data-i18n="ios.button" data-i18n-aria="ios.button">Add to Home Screen</button>
-      <button id="contrastToggle" class="contrast-btn header-contrast" type="button" aria-pressed="false" data-i18n="sunlight">Sunlight mode</button>
-      <div class="mode-toggle" role="group" aria-label="Price view" data-i18n-aria="priceView">
-        <button id="btnClientMode" class="active" type="button" data-i18n="clientView">Client view</button>
-        <button id="btnInternalMode" type="button" data-i18n="internal">Internal</button>
+      <div class="header-lang">
+        <select id="appLang" class="visually-hidden" tabindex="-1" aria-hidden="true">
+          <option value="en">English</option>
+          <option value="es">Español</option>
+          <option value="pt">Português</option>
+        </select>
+        <div class="lang-seg" id="langSeg" role="radiogroup" aria-label="Language" data-i18n-aria="language">
+        <button type="button" class="lang-btn" role="radio" data-lang="en" aria-checked="true" aria-label="English" tabindex="0"><svg class="flag" viewBox="0 0 24 16" width="20" height="13" aria-hidden="true" focusable="false"><rect width="24" height="16" fill="#fff"/><path d="M0 1h24M0 4.2h24M0 7.4h24M0 10.6h24M0 13.8h24" stroke="#B22234" stroke-width="1.7"/><rect width="10.5" height="8.6" fill="#3C3B6E"/></svg><span class="lang-code">EN</span></button>
+        <button type="button" class="lang-btn" role="radio" data-lang="es" aria-checked="false" aria-label="Español" tabindex="-1"><svg class="flag" viewBox="0 0 24 16" width="20" height="13" aria-hidden="true" focusable="false"><rect width="24" height="16" fill="#fff"/><rect width="8" height="16" fill="#006847"/><rect x="16" width="8" height="16" fill="#CE1126"/><circle cx="12" cy="8" r="1.8" fill="#8C6A3F"/></svg><span class="lang-code">ES</span></button>
+        <button type="button" class="lang-btn" role="radio" data-lang="pt" aria-checked="false" aria-label="Português" tabindex="-1"><svg class="flag" viewBox="0 0 24 16" width="20" height="13" aria-hidden="true" focusable="false"><rect width="24" height="16" fill="#009C3B"/><path d="M12 2.2 21.6 8 12 13.8 2.4 8Z" fill="#FFDF00"/><circle cx="12" cy="8" r="3.3" fill="#002776"/></svg><span class="lang-code">PT</span></button>
+        </div>
       </div>
     </div>
   </div>
+  <div class="header-tools">
+    <div class="mode-toggle" role="group" aria-label="Price view" data-i18n-aria="priceView">
+      <button id="btnPitchMode" type="button" data-i18n="pitch" aria-pressed="false">Pitch</button>
+      <button id="btnClientMode" class="active" type="button" data-i18n="clientView" aria-pressed="true">Client view</button>
+      <button id="btnInternalMode" type="button" data-i18n="internal" aria-pressed="false">Internal</button>
+    </div>
+    <button type="button" id="btnBusinessProfileTop" class="header-profile-btn"><svg class="bp-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4 21V4a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v5h4a1 1 0 0 1 1 1v11h-6v-4h-4v4H4Zm3-14h2V5H7v2Zm4 0h2V5h-2v2ZM7 11h2V9H7v2Zm4 0h2V9h-2v2Zm5 0h2v-2h-2v2Zm-9 4h2v-2H7v2Zm4 0h2v-2h-2v2Zm5 0h2v-2h-2v2Zm0 4h2v-2h-2v2Z"/></svg><span class="bp-label" data-i18n="profile.button">Business profile</span><span class="bp-label-short" data-i18n="profile.short" aria-hidden="true">Profile</span><span class="bp-setup" data-i18n="profile.setupShort" hidden>Set up</span><span class="bp-dot" role="img" hidden></span></button>
+    <button id="btnInstall" class="header-install" type="button" hidden data-i18n-aria="install.button"><svg class="inst-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path fill="currentColor" d="M11 3h2v9.2l3.3-3.3 1.4 1.4L12 16l-5.7-5.7 1.4-1.4 3.3 3.3V3ZM5 18h14v2H5v-2Z"/></svg><span data-i18n="install.short">Install</span></button>
+    <button id="btnIosGuide" class="header-install" type="button" hidden data-i18n-aria="ios.button"><svg class="inst-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path fill="currentColor" d="M11 3h2v9.2l3.3-3.3 1.4 1.4L12 16l-5.7-5.7 1.4-1.4 3.3 3.3V3ZM5 18h14v2H5v-2Z"/></svg><span data-i18n="install.short">Install</span></button>
+  </div>
   <details class="client-bar" id="clientDetails">
-    <summary><span data-i18n="projectDetails">Project details</span> <span class="caret">▾</span><span class="name-preview" id="namePreview">New quote</span></summary>
+    <summary><span data-i18n="projectDetails">Project details</span> <span class="caret">▾</span><span class="cb-right"><span class="save-state" id="saveState" role="status" aria-live="polite" hidden></span><span class="name-preview" id="namePreview">New quote</span></span></summary>
     <div class="client-fields">
       <input type="text" id="cName" data-i18n-placeholder="customerName" placeholder="Customer name" class="full" autocomplete="name">
       <input type="text" id="cAddress" data-i18n-placeholder="jobAddress" placeholder="Job address" class="full" autocomplete="street-address">
@@ -44,14 +60,6 @@
       <input type="email" id="cEmail" data-i18n-placeholder="email" placeholder="Email" autocomplete="email">
       <input type="text" id="cDate" data-i18n-placeholder="dateProject" placeholder="Date / project #">
       <input type="text" id="cConsultant" data-i18n-placeholder="consultant" placeholder="Design consultant">
-    </div>
-    <div class="save-row settings-row">
-      <label for="appLang"><span data-i18n="settings">Settings</span>: <span data-i18n="language">Language</span></label>
-      <select id="appLang" data-i18n-aria="language" aria-label="Language">
-        <option value="en">English</option>
-        <option value="es">Español</option>
-        <option value="pt">Português</option>
-      </select>
     </div>
     <div class="save-row settings-row">
       <label for="taxRate" data-i18n="tax.rate">Sales tax %</label>
@@ -103,7 +111,7 @@
     </div>
     <div id="discoverySummarySlot"></div>
     <section id="aboutBlock" class="about-block"></section>
-    <div class="app-version" id="appVersion">v008</div>
+    <div class="app-version" id="appVersion">v014</div>
   </details>
 </header>
 
@@ -136,15 +144,13 @@
       <div class="sum-row total"><span class="lbl" data-i18n="grand">Grand total</span><span id="sumGrand">$0</span></div>
       <div class="sum-row" id="taxRow" hidden><span class="lbl" data-i18n="tax.line">Sales tax</span><span id="sumTax">$0</span></div>
       <div class="sum-row total" id="dueRow" hidden><span class="lbl" data-i18n="tax.line">Sales tax</span><span id="sumDue">$0</span></div>
-      <p id="signedBadge" class="signed-badge" hidden data-i18n="sign.badge">Signed</p>
       <div class="save-row">
-        <button id="btnSign" type="button" data-i18n="sign.open">Sign</button>
-        <button id="btnRevision" type="button" data-i18n="sign.revision">Create revision</button>
         <button id="btnEmail" type="button" data-i18n="send.email">Email to client</button>
         <button id="btnText" type="button" data-i18n="send.text">Text to client</button>
+        <button id="btnDuplicate" type="button" class="dup-btn" data-i18n="dup.button">Duplicate</button>
       </div>
       <label class="room-price-toggle"><input type="checkbox" id="includePhotos"> <span data-i18n="pdf.includePhotos">Include photos</span></label>
-      <div class="draw-title draw-title-row"><span data-i18n="draws">Draw schedule</span> <button class="draw-edit" id="btnEditDraws" type="button" data-i18n="edit">Edit</button></div>
+      <div class="draw-title draw-title-row"><span data-i18n="draws">Draw schedule</span> <button class="draw-edit" id="btnEditDraws" type="button" data-i18n="draws.edit">Edit draws</button></div>
       <div id="drawRowsBox"></div>
       <div id="marginDashboard" style="display:none;">
         <div class="draw-title" data-i18n="margins">Internal margins — hidden on client documents</div>

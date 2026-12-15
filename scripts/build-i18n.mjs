@@ -7,8 +7,6 @@ import { WIZARDS } from '../src/data/wizards.js';
 const uiPairs = [
   ['tagline', 'Quote it on site.', 'Cotícelo en la obra.'],
   ['fieldQuotes', 'Field quotes', 'Cotizaciones de obra'],
-  ['sunlight', 'Sunlight mode', 'Modo sol'],
-  ['standardColors', 'Standard colors', 'Colores normales'],
   ['clientView', 'Client view', 'Vista del cliente'],
   ['internal', 'Internal', 'Interno'],
   ['priceView', 'Price view', 'Vista de precios'],

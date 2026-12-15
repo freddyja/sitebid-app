@@ -6,7 +6,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1 --port 4173",
-    "test": "node --test tests/pricing.test.mjs tests/contrast.test.mjs tests/i18n.test.mjs tests/pwa-actions.test.mjs tests/landing.test.mjs tests/scopes.test.mjs tests/features.test.mjs tests/v007-prices.test.mjs"
+    "test": "node --test tests/pricing.test.mjs tests/contrast.test.mjs tests/i18n.test.mjs tests/pwa-actions.test.mjs tests/landing.test.mjs tests/scopes.test.mjs tests/features.test.mjs tests/v009-header-lang.test.mjs tests/v010-fixes.test.mjs tests/v010-revise.test.mjs tests/v010-history-nudge.test.mjs tests/v011-sent-profile.test.mjs tests/v012-profile-button.test.mjs tests/v012-setup-accordion.test.mjs tests/v007-prices.test.mjs tests/v013-warm-contrast.test.mjs tests/v013-shadow-t.test.mjs tests/v013-features.test.mjs tests/v014-pitch.test.mjs"
   },
   "devDependencies": {
     "vite": "^6.4.1"

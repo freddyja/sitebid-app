@@ -4,7 +4,7 @@ import { CATALOG } from '../src/data/catalog.js';
 import { projectTotals } from '../src/pricing.js';
 import { buildBackup, planRestore, applyRestore } from '../src/backup.js';
 import { updateAvailable } from '../src/updates.js';
-import { signRecord, pricesLocked, createRevision } from '../src/signature.js';
+import { existsSync, readFileSync } from 'node:fs';
 import { fitSize } from '../src/photos.js';
 import { cloudSyncReady, CLOUD_SYNC } from '../src/cloud-sync.js';
 import { sendPlan } from '../src/send-client.js';
@@ -82,16 +82,11 @@ test('an update is available only when the build sha differs', () => {
   assert.equal(updateAvailable('abc', {}), false);
 });
 
-test('a signature locks prices until a revision removes it', () => {
-  const state = { signatures: {} };
-  assert.equal(pricesLocked(state), false);
-  state.signatures.proposal = signRecord({ name: 'Ada', total: 100, at: '2026-12-14T15:00:00.000Z' });
-  assert.equal(state.signatures.proposal.name, 'Ada');
-  assert.equal(state.signatures.proposal.total, 100);
-  assert.equal(pricesLocked(state, 'proposal'), true);
-  const revised = createRevision(state, 'proposal');
-  assert.equal(pricesLocked(revised, 'proposal'), false);
-  assert.equal(pricesLocked(state, 'proposal'), true);
+test('v014: signatures are removed, so nothing locks prices', () => {
+  // Replaces the v010 test 'a signature locks prices until a revision removes it'.
+  assert.equal(existsSync(new URL('../src/signature.js', import.meta.url)), false);
+  const rt = readFileSync(new URL('../src/runtime.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(rt, /pricesLocked|signRecord|createRevision/);
 });
 
 test('existing plumbing and electrical prices stay first, and exterior permits suppress the kitchen blanket fees', () => {

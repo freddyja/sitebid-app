@@ -1,77 +1,77 @@
-import { COMPANY } from './company.js';
+import { COMPANY, refreshCompany, profileIsEmpty, telHref, joinParts } from './company.js';
 import { t } from './i18n/index.js';
 
-const CONTRAST_KEY = 'sitebid-contrast';
-
-export function storedContrast() {
-  try { return localStorage.getItem(CONTRAST_KEY) === '1'; }
-  catch (e) { return false; }
-}
-
-export function setStoredContrast(on) {
-  try { localStorage.setItem(CONTRAST_KEY, on ? '1' : '0'); } catch (e) { /* ignore */ }
-}
 
 export function loadBuildStamp() {
   const targets = ['aboutBuild', 'appVersion'].map((id) => document.getElementById(id)).filter(Boolean);
   if (!targets.length || targets[0].dataset.loaded) return;
   fetch('./version.json').then((res) => res.ok ? res.json() : null).then((data) => {
     if (!data) return;
-    const text = `${data.version} · build ${data.sha7}`;
+    const when = data.buildDate ? new Date(data.buildDate + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
+    const text = `${data.version} · build ${data.sha7}` + (when ? ` (${when})` : '');
     targets.forEach((el) => { el.dataset.loaded = '1'; el.textContent = text; });
   }).catch(() => {});
 }
 
-export function applyContrast(on) {
-  document.documentElement.dataset.contrast = on ? 'high' : 'standard';
-  const btn = document.getElementById('contrastToggle');
-  if (btn) {
-    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-    btn.textContent = on ? t('standardColors') : t('sunlight');
-  }
-  const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', on ? '#0B1A30' : '#1F2F4A');
-}
+const escHtml = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
 export function fillCompanyChrome() {
+  refreshCompany();
   const phone = document.getElementById('headerPhone');
-  if (phone) phone.textContent = COMPANY.phone;
+  if (phone) {
+    phone.textContent = COMPANY.phone;
+    // Hide the phone and its " · " separator when the profile has no phone.
+    const sub = phone.parentElement;
+    if (sub) sub.classList.toggle('no-phone', !COMPANY.phone);
+    phone.hidden = !COMPANY.phone;
+  }
   const about = document.getElementById('aboutBlock');
   if (about) {
+    const lines = [];
+    if (COMPANY.brand || COMPANY.legalName) lines.push(`<p>${COMPANY.brand ? '<b>' + escHtml(COMPANY.brand) + '</b>' : ''}${COMPANY.brand && COMPANY.legalName ? ' · ' : ''}${escHtml(COMPANY.legalName)}</p>`);
+    if (COMPANY.address) lines.push(`<p>${escHtml(COMPANY.address)}</p>`);
+    const contact = [];
+    const tel = telHref(COMPANY.phone);
+    if (COMPANY.phone) contact.push(tel ? `<a href="${tel}">${escHtml(COMPANY.phone)}</a>` : escHtml(COMPANY.phone));
+    if (COMPANY.email) contact.push(`<a href="mailto:${escHtml(COMPANY.email)}">${escHtml(COMPANY.email)}</a>`);
+    if (COMPANY.website) contact.push(`<a href="https://${escHtml(COMPANY.website.replace(/^https?:\/\//, ''))}">${escHtml(COMPANY.website)}</a>`);
+    if (contact.length) lines.push(`<p>${contact.join('<br>')}</p>`);
+    if (COMPANY.license) lines.push(`<p>${escHtml(COMPANY.license)}</p>`);
+    const prompt = profileIsEmpty()
+      ? `<p class="profile-prompt"><button type="button" id="btnProfileSetup" class="profile-setup">${t('profile.setup')}</button></p>`
+      : `<p class="profile-edit-row"><button type="button" id="btnProfileEdit" class="profile-edit">${t('profile.edit')}</button></p>`;
     about.innerHTML = `
       <h2>${t('about')}</h2>
       <p class="about-tag">${t('tagline')}</p>
-      <p id="aboutBuild">v008</p>
-      <p><b>${COMPANY.brand}</b> · ${COMPANY.legalName}</p>
-      <p>${COMPANY.address}</p>
-      <p><a href="tel:+18135550142">${COMPANY.phone}</a><br>
-      <a href="mailto:${COMPANY.email}">${COMPANY.email}</a><br>
-      <a href="https://${COMPANY.website}">${COMPANY.website}</a></p>
-      <p>${t('company.license')}</p>`;
+      <p id="aboutBuild">v014</p>
+      ${lines.join('\n      ')}
+      ${prompt}`;
+    const open = about.querySelector('#btnProfileSetup, #btnProfileEdit');
+    if (open) open.onclick = () => { if (window.__sitebidOpenProfile) window.__sitebidOpenProfile(); };
     loadBuildStamp();
-  }
-  const toggle = document.getElementById('contrastToggle');
-  if (toggle && !toggle.dataset.wired) {
-    toggle.dataset.wired = '1';
-    toggle.addEventListener('click', () => {
-      const next = document.documentElement.dataset.contrast !== 'high';
-      setStoredContrast(next);
-      applyContrast(next);
-    });
   }
 }
 
+// Print/PDF colors come from the same CSS custom properties as the app (src/theme.css :root).
+function token(name, fallback) {
+  try {
+    const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    return v || fallback;
+  } catch (e) { return fallback; }
+}
+
 export function pdfThemeCss() {
-  const high = document.documentElement.dataset.contrast === 'high';
-  const header = high ? '#0B1A30' : '#1F2F4A';
-  const rule = high ? '#00534D' : '#0F766E';
-  const zebra = high ? '#FFFFFF' : '#F4F6F8';
-  const border = high ? '#000000' : '#D1D5DB';
+  const header = token('--primary', '#0B1211');
+  const rule = token('--link', '#0B5F59');
+  const zebra = token('--zebra', '#F4F7F6');
+  const border = token('--border', '#C3CFCC');
+  const wmSite = token('--print-wm-site', '#0B1211');
+  const wmBid = token('--print-wm-bid', '#0B5F59');
   return `
     body{background:#fff !important;color:#000 !important;}
     .pr-wordmark,.wordmark-lockup{font-family:Arial,Helvetica,sans-serif;font-weight:800;font-size:28px;letter-spacing:0;}
-    .wm-site{color:${high ? '#000' : '#1F2F4A'};}
-    .wm-bid{color:${high ? '#00534D' : '#0F766E'};}
+    .wm-site{color:${wmSite};}
+    .wm-bid{color:${wmBid};}
     .pr-tagline{font-family:Arial,sans-serif;font-size:12px;letter-spacing:.4px;color:#000;margin-top:4px;}
     .pr-header{border-bottom:2px solid ${rule} !important;}
     .pr-title,.pr-group-title,.pr-draw-title,.pr-summary-title,.pr-terms-title,.pr-label{color:${header} !important;}

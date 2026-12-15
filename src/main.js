@@ -3,6 +3,9 @@ import './theme.css';
 import './runtime.js';
 import { bindPwaChrome } from './pwa-actions.js';
 import { bindFeatures } from './features-ui.js';
+import './profile-ui.js';
+import './setup-flow.js';
+import './customer-ui.js';
 
 bindPwaChrome();
 bindFeatures();

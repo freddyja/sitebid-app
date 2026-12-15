@@ -1,4 +1,4 @@
-const CACHE = 'sitebid-v008';
+const CACHE = 'sitebid-v014';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('message', (event) => {

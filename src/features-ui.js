@@ -1,10 +1,11 @@
-import { t } from './i18n/index.js';
+import { t, getLang } from './i18n/index.js';
 import { storageGet, storageSet } from './storage.js';
 import { buildBackup, planRestore, applyRestore } from './backup.js';
 import { updateAvailable } from './updates.js';
-import { signRecord, createRevision } from './signature.js';
 import { fitSize, PHOTO_DB, PHOTO_STORE } from './photos.js';
 import { sendPlan, mailtoLink, smsLink, mailBody } from './send-client.js';
+import { markSent, undoSent, formatSentAt } from './sent.js';
+import { maybeAskSetup } from './setup-flow.js';
 import { SHARE_URL } from './pwa-actions.js';
 import { cloudSyncReady } from './cloud-sync.js';
 import { formatUsd } from './pricing.js';
@@ -94,8 +95,11 @@ function compressFile(file) {
 }
 
 async function loadJobs() {
-  const indexRes = await storageGet('quote-index');
-  const index = indexRes ? JSON.parse(indexRes.value) : [];
+  // No job has ever been saved: quote-index does not exist yet. Back up an empty, valid file.
+  const indexRes = await storageGet('quote-index').catch(() => null);
+  let index = [];
+  try { index = indexRes ? JSON.parse(indexRes.value) || [] : []; } catch (e) { index = []; }
+  if (!Array.isArray(index)) index = [];
   const jobs = [];
   for (const row of index) {
     const res = await storageGet(row.id);
@@ -189,6 +193,7 @@ export function bindFeatures() {
     };
   }
 
+  photoAll().then((all) => { window.__sitebidPhotoCache = all; }).catch(() => {});
   window.__sitebidAddPhoto = (jobId, lineKey) => {
     pendingPhoto = { jobId, lineKey: lineKey || '' };
     document.getElementById('photoInput').click();
@@ -198,6 +203,8 @@ export function bindFeatures() {
   if (jobPhoto) jobPhoto.onclick = () => window.__sitebidAddPhoto((state() && state().jobId) || 'draft', '');
   if (photoInput) photoInput.onchange = async () => {
     const file = photoInput.files && photoInput.files[0];
+    // Clear the input so picking the same file again fires change.
+    photoInput.value = '';
     if (!file || !pendingPhoto) return;
     const dataUrl = await compressFile(file);
     const caption = window.prompt(t('photo.caption'), '') || '';
@@ -213,61 +220,63 @@ export function bindFeatures() {
     };
   };
 
-  const signBtn = document.getElementById('btnSign');
-  if (signBtn) signBtn.onclick = () => {
-    openSheet(t('sign.open'), `
-      <label>${t('sign.doc')} <select id="signDoc"><option value="proposal">${t('pdf.proposal')}</option><option value="changeorder">${t('pdf.changeOrder')}</option><option value="invoice">${t('pdf.invoice')}</option></select></label>
-      <canvas id="signPad" width="320" height="140" style="touch-action:none;border:2px solid #111;width:100%;background:#fff"></canvas>
-      <div class="save-row">
-        <button type="button" id="signClear">${t('sign.clear')}</button>
-        <button type="button" id="signUndo">${t('sign.undo')}</button>
-      </div>
-      <label>${t('sign.name')} <input id="signName" autocomplete="name"></label>
-      <button type="button" id="signSave">${t('sign.save')}</button>`);
-    const canvas = document.getElementById('signPad');
-    const ctx = canvas.getContext('2d');
-    const strokes = [];
-    let current = null;
-    const point = (event) => {
-      const rect = canvas.getBoundingClientRect();
-      const src = event.touches ? event.touches[0] : event;
-      return { x: (src.clientX - rect.left) * (canvas.width / rect.width), y: (src.clientY - rect.top) * (canvas.height / rect.height) };
-    };
-    const draw = () => {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.strokeStyle = '#111';
-      for (const stroke of strokes) {
-        ctx.beginPath();
-        stroke.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
-        ctx.stroke();
-      }
-    };
-    canvas.addEventListener('pointerdown', (event) => { current = [point(event)]; strokes.push(current); canvas.setPointerCapture(event.pointerId); });
-    canvas.addEventListener('pointermove', (event) => { if (!current) return; current.push(point(event)); draw(); });
-    canvas.addEventListener('pointerup', () => { current = null; });
-    document.getElementById('signClear').onclick = () => { strokes.length = 0; draw(); };
-    document.getElementById('signUndo').onclick = () => { strokes.pop(); draw(); };
-    document.getElementById('signSave').onclick = () => {
-      const job = state();
-      if (!job) return;
-      const totals = window.__sitebidTotals ? window.__sitebidTotals() : { grand: 0 };
-      if (!job.signatures) job.signatures = {};
-      const docType = document.getElementById('signDoc').value || 'proposal';
-      job.signatures[docType] = signRecord({ name: document.getElementById('signName').value, total: totals.amountDue != null ? totals.amountDue : totals.grand, image: canvas.toDataURL('image/png') });
-      document.getElementById('featureSheet').hidden = true;
-      if (window.__sitebidSave) window.__sitebidSave();
+  /* v014: signature capture, the Sign button and the Revise-for-signed-jobs flow are removed. Quotes stay unsigned. */
+
+  /* v011: Mark as sent. Only this button stamps sentAt. */
+  const sentText = (job) => t('sent.state').replace('{when}', formatSentAt(job.sentAt, getLang()));
+  function sentControlsHtml(job) {
+    if (job && job.sentAt) {
+      return `<div class="sent-controls" id="sentControls"><p class="sent-state" id="sentState" role="status">${sentText(job)}</p>`
+        + `<button type="button" id="sentUndo" class="sent-undo">${t('sent.undo')}</button></div>`;
+    }
+    return `<div class="sent-controls" id="sentControls"><button type="button" id="btnMarkSent" class="mark-sent">${t('sent.mark')}</button></div>`;
+  }
+  async function persistJob() {
+    // Saves the job even when it has never been saved, which gives it an id, so the stamp is not lost.
+    if (window.__sitebidSave) await window.__sitebidSave(true);
+  }
+  function bindSentControls(job) {
+    const box = document.getElementById('sentControls');
+    if (!box || !job) return;
+    const mark = document.getElementById('btnMarkSent');
+    if (mark) mark.onclick = async () => {
+      markSent(job);
+      await persistJob();
+      box.outerHTML = sentControlsHtml(job);
+      bindSentControls(job);
       rerender();
     };
-  };
-  const revision = document.getElementById('btnRevision');
-  if (revision) revision.onclick = () => {
-    const job = state();
-    if (!job) return;
-    const next = createRevision(job, 'proposal');
-    job.signatures = next.signatures;
-    rerender();
-  };
+    const undo = document.getElementById('sentUndo');
+    if (undo) undo.onclick = async () => {
+      undoSent(job);
+      await persistJob();
+      box.outerHTML = sentControlsHtml(job);
+      bindSentControls(job);
+      rerender();
+    };
+  }
 
+  /* v012: the send sheet asks for the customer name plus only the contact for the chosen method. */
+  const escAttr = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  function customerFieldsHtml(job, kind) {
+    const c = (job && job.client) || {};
+    const contact = kind === 'sms'
+      ? `<label for="sendClientPhone">${t('send.customerPhone')}</label><input id="sendClientPhone" type="tel" inputmode="tel" autocomplete="tel" value="${escAttr(c.phone)}">`
+      : `<label for="sendClientEmail">${t('send.customerEmail')}</label><input id="sendClientEmail" type="email" inputmode="email" autocomplete="email" value="${escAttr(c.email)}">`;
+    return `<div class="send-customer" id="sendCustomer"><label for="sendClientName">${t('send.customerName')}</label><input id="sendClientName" type="text" autocomplete="name" value="${escAttr(c.name)}">${contact}</div>`;
+  }
+  async function storeCustomerFields(job, kind) {
+    if (!job) return;
+    if (!job.client) job.client = {};
+    const n = document.getElementById('sendClientName');
+    const e = document.getElementById('sendClientEmail');
+    const ph = document.getElementById('sendClientPhone');
+    if (n) job.client.name = n.value.trim();
+    if (kind !== 'sms' && e) job.client.email = e.value.trim();
+    if (kind === 'sms' && ph) job.client.phone = ph.value.trim();
+    if (window.__sitebidHydrate) window.__sitebidHydrate();
+    if (window.__sitebidSave) await window.__sitebidSave(true);
+  }
   const send = (kind) => {
     const job = state();
     const totals = window.__sitebidTotals ? window.__sitebidTotals() : { amountDue: 0, grand: 0 };
@@ -279,10 +288,17 @@ export function bindFeatures() {
     const canShareFiles = !!(navigator.canShare && navigator.canShare({ files: [file] }));
     const email = job && job.client && job.client.email;
     const phone = job && job.client && job.client.phone;
-    const plan = kind === 'sms' ? 'sms' : sendPlan({ canShareFiles, email, phone });
+    let plan = kind === 'sms' ? 'sms' : sendPlan({ canShareFiles, email, phone });
     openSheet(t('send.title'), `<p>${title}</p><p>${total}</p>
-      <button type="button" id="sendGo">${kind === 'sms' ? t('send.text') : t('send.email')}</button>`);
+      ${customerFieldsHtml(job, kind)}
+      <button type="button" id="sendGo">${kind === 'sms' ? t('send.text') : t('send.email')}</button>
+      ${sentControlsHtml(job)}`);
+    bindSentControls(job);
     document.getElementById('sendGo').onclick = async () => {
+      await storeCustomerFields(job, kind);
+      const email = job && job.client && job.client.email;
+      const phone = job && job.client && job.client.phone;
+      const plan = kind === 'sms' ? 'sms' : sendPlan({ canShareFiles, email, phone });
       if (plan === 'share' && kind !== 'sms') { await navigator.share({ files: [file], title, text: body }); return; }
       const blobUrl = URL.createObjectURL(file);
       const a = document.createElement('a'); a.href = blobUrl; a.download = file.name; a.click();
@@ -292,8 +308,8 @@ export function bindFeatures() {
   };
   const emailBtn = document.getElementById('btnEmail');
   const textBtn = document.getElementById('btnText');
-  if (emailBtn) emailBtn.onclick = () => send('email');
-  if (textBtn) textBtn.onclick = () => send('sms');
+  if (emailBtn) emailBtn.onclick = () => maybeAskSetup(state(), () => send('email'));
+  if (textBtn) textBtn.onclick = () => maybeAskSetup(state(), () => send('sms'));
   window.__sitebidSendDoc = (html, filename, kind) => {
     const job = state();
     const title = filename || t('send.subject');
@@ -301,7 +317,9 @@ export function bindFeatures() {
     const file = new File([html], filename + '.html', { type: 'text/html' });
     const email = job && job.client && job.client.email;
     const phone = job && job.client && job.client.phone;
-    openSheet(t('send.title'), `<p>${title}</p><button type="button" id="sendGo">${kind === 'sms' ? t('send.text') : t('send.email')}</button>`);
+    openSheet(t('send.title'), `<p>${title}</p><button type="button" id="sendGo">${kind === 'sms' ? t('send.text') : t('send.email')}</button>
+      ${sentControlsHtml(job)}`);
+    bindSentControls(job);
     document.getElementById('sendGo').onclick = async () => {
       const canShareFiles = !!(navigator.canShare && navigator.canShare({ files: [file] }));
       if (canShareFiles && kind !== 'sms') { await navigator.share({ files: [file], title, text: body }); return; }

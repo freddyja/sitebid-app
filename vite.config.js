@@ -16,7 +16,7 @@ function versionJson() {
       this.emitFile({
         type: 'asset',
         fileName: 'version.json',
-        source: JSON.stringify({ version: 'v008', sha, sha7: sha.slice(0, 7), buildDate: built }, null, 2) + '\n',
+        source: JSON.stringify({ version: 'v014', sha, sha7: sha.slice(0, 7), buildDate: built }, null, 2) + '\n',
       });
     },
   };

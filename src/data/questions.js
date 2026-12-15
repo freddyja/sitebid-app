@@ -45,8 +45,6 @@ export const DISCOVERY_QUESTIONS = [
 
 export { PROJECT_TYPES } from './scopes/registry.js';
 
-/** Phone sections hide tiles after this many until Show all. */
-export const PHONE_TILE_LIMIT = 4;
 
 /**
  * Home picker. A key with no scope file is skipped.
